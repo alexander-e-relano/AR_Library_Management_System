@@ -1,0 +1,308 @@
+@page "/circulation"
+@inject LibraryApp App
+
+<PageTitle>Circulation · AR Library</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>Circulation</h1>
+        <p class="lede">Issue and return each check every rule first, then change the loan and the copy together. Fines are calculated, not typed.</p>
+    </div>
+</header>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <p class="banner good" role="status">@message</p>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <p class="banner bad" role="alert">@error</p>
+}
+
+<section class="split">
+    <article class="panel">
+        <h2>Issue</h2>
+        <ul class="rules">
+            <li>At most @App.Store.Policy.MaxOpenLoans open loans</li>
+            <li>@(App.Store.Policy.LoanPeriodDays)-day loan</li>
+            <li>A copy cannot be on two open loans</li>
+            <li>No second copy of the same title</li>
+            <li>Expired members cannot borrow</li>
+        </ul>
+        <form @onsubmit="IssueLoan" @onsubmit:preventDefault>
+            <label class="field">
+                <span>Member</span>
+                <select @bind="memberId">
+                    <option value="">Choose</option>
+                    @foreach (var member in App.Store.Members.OrderBy(item => item.Name))
+                    {
+                        var openLoans = App.Store.Loans.Count(loan => loan.MemberId == member.Id && loan.IsOpen);
+                        var state = member.CanBorrow(App.Today) ? $"{openLoans} open" : "expired";
+                        <option value="@member.Id">@member.Name · @state</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span>Copy</span>
+                <select @bind="barcode">
+                    <option value="">Choose an available copy</option>
+                    @foreach (var copy in AvailableCopies())
+                    {
+                        var title = App.Store.Titles.Single(item => item.Id == copy.TitleId);
+                        <option value="@copy.Barcode">@copy.Barcode · @title.Name</option>
+                    }
+                </select>
+            </label>
+            <div class="actions">
+                <button type="submit" class="btn">Issue loan</button>
+            </div>
+        </form>
+    </article>
+
+    <article class="panel">
+        <h2>Fine policy</h2>
+        <p class="note">Changing the rate affects fines posted from now on. Charges already on the account stay as they were assessed.</p>
+        <form @onsubmit="SavePolicy" @onsubmit:preventDefault>
+            <div class="form-grid">
+                <label class="field">
+                    <span>Daily fine (₱)</span>
+                    <input type="number" min="0" step="0.01" @bind="dailyRate" />
+                </label>
+                <label class="field">
+                    <span>Damage fee</span>
+                    <input type="number" min="0" step="0.01" @bind="damageFee" />
+                </label>
+                <label class="field">
+                    <span>Loss fee</span>
+                    <input type="number" min="0" step="0.01" @bind="lossFee" />
+                </label>
+                <label class="field">
+                    <span>Max open loans</span>
+                    <input type="number" min="1" step="1" @bind="maxLoans" />
+                </label>
+                <label class="field">
+                    <span>Loan period (days)</span>
+                    <input type="number" min="1" step="1" @bind="loanDays" />
+                </label>
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn ghost">Save policy</button>
+            </div>
+        </form>
+    </article>
+</section>
+
+<article class="panel">
+    <div class="panel-head">
+        <h2>Open loans</h2>
+    </div>
+    @{
+        var open = LibraryQueries.Loans(App.Store, App.Today).Where(loan => loan.Open).ToList();
+    }
+    @if (open.Count == 0)
+    {
+        <p class="empty">No books are out.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Member</th>
+                        <th>Title</th>
+                        <th>Barcode</th>
+                        <th>Due</th>
+                        <th>Fine if returned today</th>
+                        <th>Return as</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var loan in open)
+                    {
+                        <tr class="@(loan.DaysLate > 0 ? "overdue" : null)">
+                            <td>@loan.MemberName</td>
+                            <td>@loan.Title</td>
+                            <td><code>@loan.Barcode</code></td>
+                            <td>
+                                @TextFormat.Date(loan.DueOn)
+                                @if (loan.DaysLate > 0)
+                                {
+                                    <Badge Text="Overdue" Tone="overdue" />
+                                }
+                            </td>
+                            <td>
+                                @if (loan.ProjectedFine > 0)
+                                {
+                                    <span>@loan.DaysLate days · @TextFormat.Money(loan.ProjectedFine)</span>
+                                }
+                                else
+                                {
+                                    <span class="muted">None</span>
+                                }
+                                @if (DispositionFor(loan.LoanId) == ReturnDisposition.Damaged)
+                                {
+                                    <small>+ @TextFormat.Money(App.Store.Policy.DamageFee) damage, and a write-off</small>
+                                }
+                                else if (DispositionFor(loan.LoanId) == ReturnDisposition.Lost)
+                                {
+                                    <small>+ @TextFormat.Money(App.Store.Policy.LossFee) replacement, and a write-off</small>
+                                }
+                            </td>
+                            <td class="return-cell">
+                                <select aria-label="@($"Condition for {loan.Barcode}")" value="@DispositionFor(loan.LoanId)" @onchange="args => SetDisposition(loan.LoanId, args)">
+                                    <option value="@ReturnDisposition.Good">Good</option>
+                                    <option value="@ReturnDisposition.Damaged">Damaged</option>
+                                    <option value="@ReturnDisposition.Lost">Lost</option>
+                                </select>
+                                <button type="button" class="btn small" @onclick="() => ReturnLoan(loan)">Return</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</article>
+
+<article class="panel">
+    <h2>Recently returned</h2>
+    @{
+        var returned = LibraryQueries.Loans(App.Store, App.Today)
+            .Where(loan => !loan.Open)
+            .OrderByDescending(loan => loan.ReturnedOn)
+            .Take(6)
+            .ToList();
+    }
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Member</th>
+                    <th>Title</th>
+                    <th>Barcode</th>
+                    <th>Returned</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var loan in returned)
+                {
+                    <tr>
+                        <td>@loan.MemberName</td>
+                        <td>@loan.Title</td>
+                        <td><code>@loan.Barcode</code></td>
+                        <td>@(loan.ReturnedOn is DateOnly date ? TextFormat.Date(date) : "")</td>
+                        <td>@loan.Disposition@(loan.DaysLate > 0 ? $", {loan.DaysLate} days late" : "")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</article>
+
+@code {
+    private string? message;
+    private string? error;
+    private string memberId = "";
+    private string barcode = "";
+    private decimal dailyRate;
+    private decimal damageFee;
+    private decimal lossFee;
+    private int maxLoans;
+    private int loanDays;
+    private readonly Dictionary<Guid, ReturnDisposition> dispositions = [];
+
+    protected override void OnInitialized()
+    {
+        var policy = App.Store.Policy;
+        dailyRate = policy.DailyFineRate;
+        damageFee = policy.DamageFee;
+        lossFee = policy.LossFee;
+        maxLoans = policy.MaxOpenLoans;
+        loanDays = policy.LoanPeriodDays;
+    }
+
+    private IEnumerable<Copy> AvailableCopies() =>
+        App.Store.Copies
+            .Where(copy => copy.Status == CopyStatus.Available)
+            .OrderBy(copy => App.Store.Titles.Single(title => title.Id == copy.TitleId).Name)
+            .ThenBy(copy => copy.Barcode);
+
+    private ReturnDisposition DispositionFor(Guid loanId) =>
+        dispositions.TryGetValue(loanId, out var disposition) ? disposition : ReturnDisposition.Good;
+
+    private void SetDisposition(Guid loanId, ChangeEventArgs args)
+    {
+        if (Enum.TryParse<ReturnDisposition>(args.Value?.ToString(), out var disposition))
+            dispositions[loanId] = disposition;
+    }
+
+    private async Task IssueLoan()
+    {
+        error = null;
+        message = null;
+        if (!Guid.TryParse(memberId, out var id))
+        {
+            error = "Choose a member.";
+            return;
+        }
+
+        try
+        {
+            var loan = CirculationService.Issue(App.Store, id, barcode, App.Today);
+            await App.SaveAsync();
+            message = $"Issued {barcode.Trim().ToUpperInvariant()}. Due {TextFormat.Date(loan.DueOn)}.";
+            barcode = "";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task ReturnLoan(LoanView loan)
+    {
+        error = null;
+        message = null;
+        try
+        {
+            var disposition = DispositionFor(loan.LoanId);
+            var result = CirculationService.Return(App.Store, loan.LoanId, disposition, App.Today);
+            await App.SaveAsync();
+            if (result.WrittenOff)
+                message = $"Returned {loan.Barcode} as {disposition.ToString().ToLowerInvariant()}. Charge {TextFormat.Money(result.OverdueFine + result.Penalty)}. Write-off posted.";
+            else if (result.OverdueFine > 0)
+                message = $"Returned {loan.Barcode}. Overdue fine {TextFormat.Money(result.OverdueFine)} posted.";
+            else
+                message = $"Returned {loan.Barcode}. No fine. The copy is available.";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task SavePolicy()
+    {
+        error = null;
+        message = null;
+        try
+        {
+            CirculationService.UpdatePolicy(App.Store, new CirculationPolicy
+            {
+                DailyFineRate = dailyRate,
+                DamageFee = damageFee,
+                LossFee = lossFee,
+                MaxOpenLoans = maxLoans,
+                LoanPeriodDays = loanDays
+            });
+            await App.SaveAsync();
+            message = "Policy saved.";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

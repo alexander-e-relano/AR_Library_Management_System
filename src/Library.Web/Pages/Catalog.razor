@@ -1,0 +1,191 @@
+@page "/catalog"
+@inject LibraryApp App
+
+<PageTitle>Catalog · AR Library</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>Catalog</h1>
+        <p class="lede">A title is the bibliographic record. A copy is the physical book, with its own barcode, condition, and status.</p>
+    </div>
+    <button type="button" class="btn" @onclick="ToggleForm">@(showForm ? "Close" : "Add title")</button>
+</header>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <p class="banner good" role="status">@message</p>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <p class="banner bad" role="alert">@error</p>
+}
+
+@if (showForm)
+{
+    <form class="panel" @onsubmit="AddTitle" @onsubmit:preventDefault>
+        <div class="form-grid">
+            <label class="field">
+                <span>Title</span>
+                <input @bind="name" maxlength="160" required />
+            </label>
+            <label class="field">
+                <span>Author</span>
+                <input @bind="author" maxlength="160" required />
+            </label>
+            <label class="field">
+                <span>ISBN</span>
+                <input @bind="isbn" maxlength="32" required />
+            </label>
+            <label class="field">
+                <span>Genre</span>
+                <input @bind="genre" maxlength="40" required />
+            </label>
+            <label class="field">
+                <span>Year</span>
+                <input @bind="year" inputmode="numeric" maxlength="4" required />
+            </label>
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn">Save title</button>
+        </div>
+    </form>
+}
+
+<div class="filters">
+    <label class="field">
+        <span>Search</span>
+        <input type="search" placeholder="Title, author, or ISBN" value="@term" @oninput="OnSearch" />
+    </label>
+    <label class="field">
+        <span>Genre</span>
+        <select @bind="genreFilter">
+            <option value="">All genres</option>
+            @foreach (var item in LibraryQueries.Genres(App.Store))
+            {
+                <option value="@item">@item</option>
+            }
+        </select>
+    </label>
+</div>
+
+@{
+    var titles = LibraryQueries.SearchTitles(App.Store, term, genreFilter).ToList();
+}
+
+<p class="note">Showing @titles.Count of @App.Store.Titles.Count titles.</p>
+
+<div class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Genre</th>
+                    <th class="num">Year</th>
+                    <th class="num">On hand</th>
+                    <th class="num">Available</th>
+                    <th class="num">On loan</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (titles.Count == 0)
+                {
+                    <tr><td colspan="7" class="empty">No titles match.</td></tr>
+                }
+                @foreach (var title in titles)
+                {
+                    <tr>
+                        <td>
+                            <button type="button" class="link" @onclick="() => Toggle(title.Id)">@title.Name</button>
+                            <small>@title.Isbn</small>
+                        </td>
+                        <td>@title.Author</td>
+                        <td>@title.Genre</td>
+                        <td class="num">@title.Year</td>
+                        <td class="num">@StockLedger.OnHand(App.Store, title.Id)</td>
+                        <td class="num">@LibraryQueries.AvailableCopies(App.Store, title.Id)</td>
+                        <td class="num">@LibraryQueries.OnLoanCopies(App.Store, title.Id)</td>
+                    </tr>
+                    @if (expanded == title.Id)
+                    {
+                        <tr class="copies">
+                            <td colspan="7">
+                                @foreach (var copy in App.Store.Copies.Where(copy => copy.TitleId == title.Id).OrderBy(copy => copy.Barcode))
+                                {
+                                    <span class="copy-chip">
+                                        <code>@copy.Barcode</code>
+                                        @copy.Condition
+                                        <Badge Text="@StatusText(copy.Status)" Tone="@StatusTone(copy.Status)" />
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private string term = "";
+    private string genreFilter = "";
+    private bool showForm;
+    private string? message;
+    private string? error;
+    private Guid? expanded;
+    private string name = "";
+    private string author = "";
+    private string isbn = "";
+    private string genre = "";
+    private string year = "";
+
+    private void OnSearch(ChangeEventArgs args) => term = args.Value?.ToString() ?? "";
+    private void ToggleForm()
+    {
+        showForm = !showForm;
+        error = null;
+        message = null;
+    }
+
+    private void Toggle(Guid titleId) => expanded = expanded == titleId ? null : titleId;
+
+    private async Task AddTitle()
+    {
+        error = null;
+        message = null;
+        if (!int.TryParse(year, NumberStyles.None, CultureInfo.InvariantCulture, out var published))
+        {
+            error = "Enter a publication year.";
+            return;
+        }
+
+        try
+        {
+            var title = CatalogService.AddTitle(App.Store, isbn, name, author, genre, published, App.Today);
+            await App.SaveAsync();
+            message = $"Added {title.Name}. Receive copies from Inventory so the ledger records them.";
+            name = author = isbn = genre = year = "";
+            showForm = false;
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private static string StatusText(CopyStatus status) => status switch
+    {
+        CopyStatus.OnLoan => "On loan",
+        CopyStatus.WrittenOff => "Written off",
+        _ => "Available"
+    };
+
+    private static string StatusTone(CopyStatus status) => status switch
+    {
+        CopyStatus.OnLoan => "onloan",
+        CopyStatus.WrittenOff => "writtenoff",
+        _ => "available"
+    };
+}

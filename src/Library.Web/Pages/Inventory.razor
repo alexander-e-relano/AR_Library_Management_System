@@ -1,0 +1,389 @@
+@page "/inventory"
+@inject LibraryApp App
+
+<PageTitle>Inventory · AR Library</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>Inventory</h1>
+        <p class="lede">Receipts, adjustments, and write-offs are appended. On-hand quantity and average cost are replayed from that ledger.</p>
+    </div>
+</header>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <p class="banner good" role="status">@message</p>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <p class="banner bad" role="alert">@error</p>
+}
+
+@{
+    var stock = LibraryQueries.StockByTitle(App.Store);
+    var totalOnHand = stock.Sum(row => row.OnHand);
+    var totalValue = stock.Sum(row => row.Value);
+    var openOrders = App.Store.PurchaseOrders.Where(order => order.Status == PurchaseOrderStatus.Open).OrderBy(order => order.Number).ToList();
+}
+
+<section class="stats">
+    <StatCard Label="On hand" Value="@totalOnHand.ToString()" Hint="Sum of the ledger" />
+    <StatCard Label="Inventory value" Value="@TextFormat.Money(totalValue)" Hint="Quantity at average cost" />
+    <StatCard Label="Open orders" Value="@openOrders.Count.ToString()" Hint="Not yet received" />
+</section>
+
+<article class="panel">
+    <div class="panel-head">
+        <h2>Stock position</h2>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th class="num">On hand</th>
+                    <th class="num">Available</th>
+                    <th class="num">On loan</th>
+                    <th class="num">Avg cost</th>
+                    <th class="num">Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in stock)
+                {
+                    <tr>
+                        <td>@row.Name</td>
+                        <td class="num">@row.OnHand</td>
+                        <td class="num">@row.Available</td>
+                        <td class="num">@row.OnLoan</td>
+                        <td class="num">@TextFormat.Average(row.AverageCost, row.OnHand)</td>
+                        <td class="num">@TextFormat.Money(row.Value)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</article>
+
+<section class="split">
+    <article class="panel">
+        <h2>Open purchase orders</h2>
+        @if (openOrders.Count == 0)
+        {
+            <p class="empty">No open purchase orders.</p>
+        }
+        @foreach (var order in openOrders)
+        {
+            var vendor = App.Store.Vendors.Single(item => item.Id == order.VendorId);
+            <div class="order">
+                <header>
+                    <strong>@order.Number</strong>
+                    <span>@vendor.Name · ordered @TextFormat.Date(order.OrderedOn)</span>
+                </header>
+                <ul>
+                    @foreach (var line in order.Lines)
+                    {
+                        var title = App.Store.Titles.Single(item => item.Id == line.TitleId);
+                        <li>@line.Quantity × @title.Name · @TextFormat.Money(line.UnitCost)</li>
+                    }
+                </ul>
+                <div class="actions">
+                    <label class="field compact">
+                        <span>Condition</span>
+                        <select @bind="receiveCondition">
+                            @foreach (var condition in Enum.GetValues<CopyCondition>())
+                            {
+                                <option value="@condition">@condition</option>
+                            }
+                        </select>
+                    </label>
+                    <button type="button" class="btn" @onclick="() => Receive(order.Id)">Receive</button>
+                </div>
+            </div>
+        }
+
+        <h2 class="section-gap">Place a purchase order</h2>
+        <form @onsubmit="Place" @onsubmit:preventDefault>
+            <label class="field">
+                <span>Vendor</span>
+                <select @bind="vendorId">
+                    <option value="">Choose</option>
+                    @foreach (var vendor in App.Store.Vendors.OrderBy(item => item.Name))
+                    {
+                        <option value="@vendor.Id">@vendor.Name</option>
+                    }
+                </select>
+            </label>
+            @foreach (var line in draftLines)
+            {
+                <div class="line" @key="line">
+                    <label class="field">
+                        <span>Title</span>
+                        <select @bind="line.TitleId">
+                            <option value="">Choose</option>
+                            @foreach (var title in App.Store.Titles.OrderBy(item => item.Name))
+                            {
+                                <option value="@title.Id">@title.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Qty</span>
+                        <input type="number" min="1" @bind="line.Quantity" />
+                    </label>
+                    <label class="field">
+                        <span>Unit cost</span>
+                        <input type="number" min="0" step="0.01" @bind="line.UnitCost" />
+                    </label>
+                </div>
+            }
+            <div class="actions">
+                <button type="button" class="btn ghost" @onclick="AddLine">Add line</button>
+                <button type="submit" class="btn">Place order</button>
+            </div>
+        </form>
+    </article>
+
+    <article class="panel">
+        <h2>Adjust stock</h2>
+        <p class="note">A correction is a new ledger entry. Positive adjustments create copies. Negative adjustments retire available copies and cannot touch books that are out on loan.</p>
+        <form @onsubmit="Adjust" @onsubmit:preventDefault>
+            <label class="field">
+                <span>Title</span>
+                <select @bind="adjustTitleId">
+                    <option value="">Choose</option>
+                    @foreach (var title in App.Store.Titles.OrderBy(item => item.Name))
+                    {
+                        <option value="@title.Id">@title.Name</option>
+                    }
+                </select>
+            </label>
+            <div class="form-grid">
+                <label class="field">
+                    <span>Direction</span>
+                    <select @bind="direction">
+                        <option value="in">In</option>
+                        <option value="out">Out</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Quantity</span>
+                    <input type="number" min="1" @bind="adjustQuantity" />
+                </label>
+                @if (direction == "in")
+                {
+                    <label class="field">
+                        <span>Unit cost</span>
+                        <input type="number" min="0" step="0.01" @bind="adjustCost" />
+                    </label>
+                    <label class="field">
+                        <span>Condition</span>
+                        <select @bind="adjustCondition">
+                            @foreach (var condition in Enum.GetValues<CopyCondition>())
+                            {
+                                <option value="@condition">@condition</option>
+                            }
+                        </select>
+                    </label>
+                }
+            </div>
+            <label class="field">
+                <span>Reason</span>
+                <input @bind="reason" maxlength="160" required />
+            </label>
+            <div class="actions">
+                <button type="submit" class="btn">Post adjustment</button>
+            </div>
+        </form>
+
+        <h2 class="section-gap">Vendor</h2>
+        <form @onsubmit="AddVendor" @onsubmit:preventDefault>
+            <div class="form-grid">
+                <label class="field">
+                    <span>Name</span>
+                    <input @bind="vendorName" maxlength="80" />
+                </label>
+                <label class="field">
+                    <span>Contact</span>
+                    <input @bind="vendorContact" maxlength="80" />
+                </label>
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn ghost">Add vendor</button>
+            </div>
+        </form>
+    </article>
+</section>
+
+<article class="panel">
+    <div class="panel-head">
+        <h2>Ledger</h2>
+        <label class="field compact">
+            <span>Type</span>
+            <select @bind="ledgerFilter">
+                <option value="">All</option>
+                @foreach (var type in Enum.GetValues<LedgerEntryType>())
+                {
+                    <option value="@type">@TextFormat.LedgerType(type)</option>
+                }
+            </select>
+        </label>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th class="num">#</th>
+                    <th>Date</th>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th class="num">Qty</th>
+                    <th class="num">On hand</th>
+                    <th>Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in FilteredMovements())
+                {
+                    <tr>
+                        <td class="num">@row.Sequence</td>
+                        <td>@TextFormat.Date(row.OccurredOn)</td>
+                        <td>@row.Title</td>
+                        <td>@TextFormat.LedgerType(row.Type)</td>
+                        <td class="num">@TextFormat.SignedQty(row.Quantity)</td>
+                        <td class="num">@row.OnHandAfter</td>
+                        <td>@row.Note</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</article>
+
+@code {
+    private string? message;
+    private string? error;
+    private string vendorId = "";
+    private string adjustTitleId = "";
+    private string direction = "in";
+    private int adjustQuantity = 1;
+    private decimal adjustCost;
+    private CopyCondition adjustCondition = CopyCondition.Good;
+    private CopyCondition receiveCondition = CopyCondition.New;
+    private string reason = "";
+    private string vendorName = "";
+    private string vendorContact = "";
+    private string ledgerFilter = "";
+    private readonly List<DraftLine> draftLines = [new()];
+
+    private IEnumerable<MovementRow> FilteredMovements()
+    {
+        var rows = LibraryQueries.Movements(App.Store);
+        if (Enum.TryParse<LedgerEntryType>(ledgerFilter, out var type))
+            rows = rows.Where(row => row.Type == type).ToList();
+        return rows;
+    }
+
+    private void AddLine() => draftLines.Add(new DraftLine());
+
+    private async Task Receive(Guid orderId)
+    {
+        Clear();
+        try
+        {
+            var copies = InventoryService.Receive(App.Store, orderId, App.Today, receiveCondition);
+            await App.SaveAsync();
+            message = $"Received {copies.Count} copies. Receipt entries are on the ledger.";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task Place()
+    {
+        Clear();
+        if (!Guid.TryParse(vendorId, out var vendor))
+        {
+            error = "Choose a vendor.";
+            return;
+        }
+
+        var lines = new List<OrderLine>();
+        foreach (var line in draftLines)
+        {
+            if (!Guid.TryParse(line.TitleId, out var titleId))
+                continue;
+            lines.Add(new OrderLine(titleId, line.Quantity, line.UnitCost));
+        }
+
+        try
+        {
+            var order = InventoryService.PlaceOrder(App.Store, vendor, App.Today, lines);
+            await App.SaveAsync();
+            message = $"Placed {order.Number}. Receive it to create the copies.";
+            draftLines.Clear();
+            draftLines.Add(new DraftLine());
+            vendorId = "";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task Adjust()
+    {
+        Clear();
+        if (!Guid.TryParse(adjustTitleId, out var titleId))
+        {
+            error = "Choose a title.";
+            return;
+        }
+
+        var signed = direction == "out" ? -Math.Abs(adjustQuantity) : Math.Abs(adjustQuantity);
+        try
+        {
+            InventoryService.Adjust(App.Store, titleId, signed, adjustCost, reason, App.Today, adjustCondition);
+            await App.SaveAsync();
+            message = "Adjustment posted.";
+            reason = "";
+            adjustQuantity = 1;
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task AddVendor()
+    {
+        Clear();
+        try
+        {
+            var vendor = InventoryService.AddVendor(App.Store, vendorName, vendorContact);
+            await App.SaveAsync();
+            message = $"Added {vendor.Name}.";
+            vendorName = "";
+            vendorContact = "";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private void Clear()
+    {
+        message = null;
+        error = null;
+    }
+
+    private sealed class DraftLine
+    {
+        public string TitleId { get; set; } = "";
+        public int Quantity { get; set; } = 1;
+        public decimal UnitCost { get; set; }
+    }
+}

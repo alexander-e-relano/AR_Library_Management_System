@@ -1,0 +1,183 @@
+@page "/reports"
+@inject LibraryApp App
+
+<PageTitle>Reports · AR Library</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>Reports</h1>
+        <p class="lede">Overdue loans, the stock ledger, and a member's loans and fines. Projected fines are shown beside posted charges so the two stay distinct.</p>
+    </div>
+</header>
+
+<article class="panel" id="overdue">
+    <div class="panel-head">
+        <h2>Overdue loans</h2>
+        <strong>@TextFormat.Money(overdue.Sum(row => row.ProjectedFine)) projected</strong>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Member</th>
+                    <th>Title</th>
+                    <th>Barcode</th>
+                    <th>Issued</th>
+                    <th>Due</th>
+                    <th class="num">Days</th>
+                    <th class="num">Projected fine</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (overdue.Count == 0)
+                {
+                    <tr><td colspan="7" class="empty">Nothing is overdue.</td></tr>
+                }
+                @foreach (var row in overdue)
+                {
+                    <tr class="overdue">
+                        <td>@row.MemberName</td>
+                        <td>@row.Title</td>
+                        <td><code>@row.Barcode</code></td>
+                        <td>@TextFormat.Date(row.IssuedOn)</td>
+                        <td>@TextFormat.Date(row.DueOn)</td>
+                        <td class="num">@row.DaysLate</td>
+                        <td class="num">@TextFormat.Money(row.ProjectedFine)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</article>
+
+<article class="panel" id="movement">
+    <div class="panel-head">
+        <h2>Stock movement</h2>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th class="num">#</th>
+                    <th>Date</th>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th class="num">Qty</th>
+                    <th class="num">Unit cost</th>
+                    <th class="num">On hand after</th>
+                    <th>Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in movements)
+                {
+                    <tr>
+                        <td class="num">@row.Sequence</td>
+                        <td>@TextFormat.Date(row.OccurredOn)</td>
+                        <td>@row.Title</td>
+                        <td>@TextFormat.LedgerType(row.Type)</td>
+                        <td class="num">@TextFormat.SignedQty(row.Quantity)</td>
+                        <td class="num">@(row.Quantity > 0 ? TextFormat.Money(row.UnitCost) : "—")</td>
+                        <td class="num">@row.OnHandAfter</td>
+                        <td>@row.Note</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</article>
+
+<article class="panel" id="statement">
+    <div class="panel-head">
+        <h2>Member loan and fine history</h2>
+    </div>
+    <label class="field">
+        <span>Member</span>
+        <select @bind="memberId">
+            <option value="">Choose</option>
+            @foreach (var member in App.Store.Members.OrderBy(item => item.Name))
+            {
+                <option value="@member.Id">@member.Name</option>
+            }
+        </select>
+    </label>
+
+    @if (Guid.TryParse(memberId, out var id) && App.Store.Members.Any(member => member.Id == id))
+    {
+        var loans = LibraryQueries.Loans(App.Store, App.Today, id);
+        var statement = MemberAccounts.Statement(App.Store, id);
+        <p class="note">Balance @TextFormat.Money(MemberAccounts.Balance(App.Store, id)). Posted charges only. Open overdue fines appear on the loans below as projected.</p>
+        <h3>Loans</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Barcode</th>
+                        <th>Issued</th>
+                        <th>Due</th>
+                        <th>Status</th>
+                        <th class="num">Days late</th>
+                        <th class="num">Projected</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var loan in loans)
+                    {
+                        <tr class="@(loan.Open && loan.DaysLate > 0 ? "overdue" : null)">
+                            <td>@loan.Title</td>
+                            <td><code>@loan.Barcode</code></td>
+                            <td>@TextFormat.Date(loan.IssuedOn)</td>
+                            <td>@TextFormat.Date(loan.DueOn)</td>
+                            <td>@(loan.Open ? "Open" : loan.Disposition?.ToString())</td>
+                            <td class="num">@(loan.DaysLate == 0 ? "—" : loan.DaysLate.ToString())</td>
+                            <td class="num">@(loan.Open ? TextFormat.Money(loan.ProjectedFine) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <h3>Charges and payments</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th class="num">Charge</th>
+                        <th class="num">Payment</th>
+                        <th class="num">Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (statement.Count == 0)
+                    {
+                        <tr><td colspan="5" class="empty">No charges or payments.</td></tr>
+                    }
+                    @foreach (var line in statement)
+                    {
+                        <tr>
+                            <td>@TextFormat.Date(line.Date)</td>
+                            <td>@line.Description</td>
+                            <td class="num">@(line.Debit == 0 ? "—" : TextFormat.Money(line.Debit))</td>
+                            <td class="num">@(line.Credit == 0 ? "—" : TextFormat.Money(line.Credit))</td>
+                            <td class="num">@TextFormat.Money(line.Balance)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</article>
+
+@code {
+    private string memberId = "";
+    private IReadOnlyList<OverdueRow> overdue = [];
+    private IReadOnlyList<MovementRow> movements = [];
+
+    protected override void OnInitialized()
+    {
+        overdue = LibraryQueries.Overdue(App.Store, App.Today);
+        movements = LibraryQueries.Movements(App.Store);
+    }
+}

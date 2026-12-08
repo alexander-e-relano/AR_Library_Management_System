@@ -1,0 +1,15 @@
+<div class="stat @Tone">
+    <span>@Label</span>
+    <strong>@Value</strong>
+    @if (!string.IsNullOrWhiteSpace(Hint))
+    {
+        <small>@Hint</small>
+    }
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string? Tone { get; set; }
+}
