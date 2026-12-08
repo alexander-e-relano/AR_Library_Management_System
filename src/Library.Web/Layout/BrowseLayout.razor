@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject LibraryApp App
 @inject NavigationManager Navigation
+@inject IJSRuntime Js
 
 <div class="store">
     <header class="store-header">
@@ -15,7 +16,19 @@
                 <input id="catalog-search" type="search" placeholder="Search title, author, or ISBN" @bind="query" @bind:event="oninput" />
                 <button class="btn" type="submit">Search</button>
             </form>
-            <a class="staff-link" href="staff">Staff desk</a>
+            <div class="store-tools">
+                <button type="button" class="theme-toggle" @onclick="ToggleTheme" aria-label="@(dark ? "Switch to light mode" : "Switch to dark mode")">
+                    @if (dark)
+                    {
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.1 5.1l1.6 1.6M17.3 17.3l1.6 1.6M18.9 5.1l-1.6 1.6M6.7 17.3l-1.6 1.6"/></svg>
+                    }
+                    else
+                    {
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A7.8 7.8 0 0 1 9.4 4 6.6 6.6 0 1 0 20 14.6z"/></svg>
+                    }
+                </button>
+                <a class="staff-link" href="staff">Staff desk</a>
+            </div>
         </div>
         @if (App.Ready)
         {
@@ -48,12 +61,25 @@
 
 @code {
     private string query = "";
+    private bool dark;
+
+    protected override void OnInitialized()
+    {
+        if (Js is IJSInProcessRuntime inProcess)
+            dark = inProcess.Invoke<string>("arLibrary.theme") == "dark";
+    }
 
     protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += OnLocationChanged;
         SyncQuery();
         await App.InitializeAsync();
+    }
+
+    private async Task ToggleTheme()
+    {
+        dark = !dark;
+        await Js.InvokeVoidAsync("arLibrary.setTheme", dark ? "dark" : "light");
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)

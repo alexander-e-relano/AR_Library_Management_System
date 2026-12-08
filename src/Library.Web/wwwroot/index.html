@@ -3,6 +3,16 @@
 
 <head>
     <meta charset="utf-8" />
+    <script>
+        (function () {
+            var saved = null;
+            try { saved = localStorage.getItem("ar-library-theme"); } catch (e) {}
+            var theme = saved === "light" || saved === "dark"
+                ? saved
+                : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="AR Library: browse the shelves, then open the staff desk for catalog, stock, and circulation." />
     <title>AR Library</title>

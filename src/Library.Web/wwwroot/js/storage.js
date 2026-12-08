@@ -8,6 +8,19 @@ window.arLibrary = {
   prefersReducedMotion: function () {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   },
+  theme: function () {
+    var current = document.documentElement.getAttribute("data-theme");
+    if (current === "dark" || current === "light") return current;
+    var saved = null;
+    try { saved = localStorage.getItem("ar-library-theme"); } catch (e) {}
+    if (saved === "dark" || saved === "light") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  },
+  setTheme: function (theme) {
+    var next = theme === "dark" ? "dark" : "light";
+    localStorage.setItem("ar-library-theme", next);
+    document.documentElement.setAttribute("data-theme", next);
+  },
   // "ok" is a real bitmap, "bad" is a 404, empty file, or tiny placeholder, "pending" is still loading.
   coverStatus: function (img) {
     if (!img) return "pending";
