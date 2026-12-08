@@ -2,12 +2,19 @@
     @foreach (var key in Keys)
     {
         var value = key;
-        <button type="button" @onclick="() => ValueChanged.InvokeAsync(value)">@value</button>
+        <button type="button" aria-label="@AccessibleName(value)" @onclick="() => ValueChanged.InvokeAsync(value)">@value</button>
     }
 </div>
 
 @code {
-    private static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "R", "0", "⌫", "C"];
+    private static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "R", "0", "Del", "C"];
 
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private static string AccessibleName(string key) => key switch
+    {
+        "Del" => "Delete last character",
+        "C" => "Clear",
+        _ => key
+    };
 }

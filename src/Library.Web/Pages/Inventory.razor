@@ -295,7 +295,9 @@
         {
             var copies = InventoryService.Receive(App.Store, orderId, App.Today, receiveCondition);
             await App.SaveAsync();
-            message = $"Received {copies.Count} copies. Receipt entries are on the ledger.";
+            message = copies.Count == 1
+                ? "Received 1 copy. The receipt is on the ledger."
+                : $"Received {copies.Count} copies. Receipt entries are on the ledger.";
         }
         catch (DomainException ex)
         {

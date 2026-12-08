@@ -87,13 +87,15 @@
         {
             var copies = InventoryService.Receive(App.Store, id, App.Today, CopyCondition.New);
             await App.SaveAsync();
-            message = $"Received {copies.Count} copies.";
+            message = Received(copies.Count);
         }
         catch (DomainException ex)
         {
             error = ex.Message;
         }
     }
+
+    private static string Received(int count) => count == 1 ? "Received 1 copy" : $"Received {count} copies";
 
     private async Task ReceiveNew()
     {
@@ -109,7 +111,7 @@
             var order = InventoryService.PlaceOrder(App.Store, vendor, App.Today, [new OrderLine(title, quantity, unitCost)]);
             var copies = InventoryService.Receive(App.Store, order.Id, App.Today, CopyCondition.New);
             await App.SaveAsync();
-            message = $"Received {copies.Count} copies on {order.Number}.";
+            message = $"{Received(copies.Count)} on {order.Number}.";
         }
         catch (DomainException ex)
         {
