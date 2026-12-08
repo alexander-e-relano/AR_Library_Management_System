@@ -1,6 +1,7 @@
-<button type="button" class="@Css" @onclick="Ask">
-    <span class="wide">@Label</span>
-    <span class="narrow">Reset</span>
+<button type="button" class="tile" @onclick="Ask">
+    <span class="led red"></span>
+    <strong>Reset demo</strong>
+    <small>Maintenance</small>
 </button>
 
 @if (open)
@@ -18,8 +19,6 @@
 }
 
 @code {
-    [Parameter] public string Label { get; set; } = "Reset demo data";
-    [Parameter] public string Css { get; set; } = "btn ghost";
     [Inject] private LibraryApp App { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 

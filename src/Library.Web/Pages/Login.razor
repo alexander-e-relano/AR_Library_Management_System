@@ -1,0 +1,138 @@
+@page "/staff/login"
+@page "/desk/login"
+@layout LoginLayout
+@implements IDisposable
+@inject StaffAccess Access
+@inject NavigationManager Navigation
+
+<PageTitle>Staff login · AR Library</PageTitle>
+
+<div class="shell login-screen">
+    <form class="panel login-card" @onsubmit="Submit" @onsubmit:preventDefault>
+        <a class="back" href="">Back to shelves</a>
+        <h1>Staff desk</h1>
+        <p class="lede">Administrators sign in here. The session stays in this tab for eight hours.</p>
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="banner bad" role="alert">@error</p>
+        }
+        <label class="field">
+            <span>Username</span>
+            <input @bind="username" @bind:event="oninput" autocomplete="username" maxlength="64" disabled="@locked" aria-invalid="@(!string.IsNullOrEmpty(error))" />
+        </label>
+        <div class="field">
+            <span id="password-label">Password</span>
+            <div class="password-row">
+                <input type="@(showPassword ? "text" : "password")" @bind="password" @bind:event="oninput" autocomplete="current-password" maxlength="128" disabled="@locked" aria-labelledby="password-label" aria-invalid="@(!string.IsNullOrEmpty(error))" />
+                <button type="button" class="btn ghost" @onclick="TogglePassword" aria-pressed="@showPassword" aria-label="@(showPassword ? "Hide password" : "Show password")">@(showPassword ? "Hide" : "Show")</button>
+            </div>
+        </div>
+        <button class="btn big" type="submit" disabled="@(locked || busy)">@(locked ? $"Locked · {remaining}s" : busy ? "Checking…" : "Sign in")</button>
+    </form>
+</div>
+
+@code {
+    private string username = "";
+    private string password = "";
+    private string? error;
+    private bool showPassword;
+    private bool locked;
+    private bool busy;
+    private int remaining;
+    private CancellationTokenSource? ticker;
+
+    protected override void OnInitialized()
+    {
+        Access.Restore();
+        if (Access.Current?.IsActive(DateTimeOffset.UtcNow) == true)
+        {
+            Navigation.NavigateTo(StaffRoutes.SafeReturn(StaffRoutes.QueryValue(Navigation.Uri, "returnUrl")));
+            return;
+        }
+
+        RefreshLock();
+        if (locked)
+            StartCountdown();
+    }
+
+    private void TogglePassword() => showPassword = !showPassword;
+
+    private async Task Submit()
+    {
+        if (locked || busy)
+            return;
+
+        busy = true;
+        error = null;
+        await Task.Yield();
+        var result = Access.TrySignIn(username, password);
+        busy = false;
+        password = "";
+
+        if (result.Status == LoginStatus.Success)
+        {
+            Navigation.NavigateTo(StaffRoutes.SafeReturn(StaffRoutes.QueryValue(Navigation.Uri, "returnUrl")));
+            return;
+        }
+
+        if (result.Status == LoginStatus.Locked)
+        {
+            locked = true;
+            remaining = result.SecondsRemaining;
+            error = $"Too many attempts. Try again in {remaining}s.";
+            StartCountdown();
+            return;
+        }
+
+        error = "That username or password is not recognized.";
+    }
+
+    private void RefreshLock()
+    {
+        var guard = Access.PeekGuard();
+        var now = DateTimeOffset.UtcNow;
+        if (!guard.IsLocked(now))
+        {
+            locked = false;
+            remaining = 0;
+            if (error?.StartsWith("Too many attempts", StringComparison.Ordinal) == true)
+                error = null;
+            return;
+        }
+
+        locked = true;
+        remaining = guard.SecondsRemaining(now);
+        error = $"Too many attempts. Try again in {remaining}s.";
+    }
+
+    private void StartCountdown()
+    {
+        ticker?.Cancel();
+        ticker = new CancellationTokenSource();
+        _ = RunCountdown(ticker.Token);
+    }
+
+    private async Task RunCountdown(CancellationToken token)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                RefreshLock();
+                if (!locked)
+                    break;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        ticker?.Cancel();
+        ticker?.Dispose();
+    }
+}

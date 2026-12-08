@@ -2,7 +2,10 @@
 @implements IDisposable
 @inject LibraryApp App
 @inject NavigationManager Navigation
+@inject StaffAccess Access
 
+@if (admitted)
+{
 <div class="shell @(navOpen ? "nav-open" : null)">
     <div class="status-strip" role="status">
         <span class="led @(overdue == 0 ? "green" : "amber")"></span>
@@ -58,7 +61,7 @@
                 <span>Reports</span>
             </NavLink>
         </nav>
-        <p class="sidebar-foot">Saved in this browser. Reset restores the sample library.</p>
+        <p class="sidebar-foot">Saved in this browser.</p>
     </aside>
     @if (navOpen)
     {
@@ -72,7 +75,7 @@
             <div class="topbar-brand">AR Library</div>
             <div class="topbar-spacer"></div>
             <a class="btn ghost" href="">Shelves</a>
-            <ResetDemo Css="btn ghost" Label="Reset demo data" />
+            <button type="button" class="btn ghost" @onclick="Logout">Logout</button>
         </header>
         <main class="content">
             @if (App.Ready)
@@ -87,17 +90,30 @@
     </div>
     </div>
 </div>
+}
 
 @code {
+    private bool admitted;
     private bool navOpen;
     private DateTime now = DateTime.Now;
     private int overdue;
     private int inRepair;
     private CancellationTokenSource? clock;
 
+    protected override void OnInitialized()
+    {
+        Access.Restore();
+        admitted = Access.Current?.IsActive(DateTimeOffset.UtcNow) == true;
+        if (!admitted)
+            SendToLogin();
+    }
+
     protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += OnLocationChanged;
+        if (!admitted)
+            return;
+
         await App.InitializeAsync();
         RefreshCounts();
         clock = new CancellationTokenSource();
@@ -132,7 +148,24 @@
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
         navOpen = false;
+        if (Access.Current?.IsActive(DateTimeOffset.UtcNow) != true)
+            SendToLogin();
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SendToLogin()
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        if (StaffRoutes.IsLogin(relative))
+            return;
+        Navigation.NavigateTo("staff/login?returnUrl=" + Uri.EscapeDataString(relative));
+    }
+
+    private void Logout()
+    {
+        Access.SignOut();
+        admitted = false;
+        Navigation.NavigateTo("staff/login");
     }
 
     private void ToggleNav() => navOpen = !navOpen;

@@ -27,4 +27,6 @@ The dev server hosts the app at `http://localhost:5251/AR_Library_Management_Sys
 
 ## Demo data
 
-Data stays in this browser (`localStorage`). Nothing is sent to a server. **Reset demo data** restores the sample library: 30 titles with cover art, multiple copies, 10 members, and a mix of active and overdue loans. Covers come from Open Library by ISBN, with a generated fallback when a cover is missing.
+Data stays in this browser (`localStorage`). Nothing is sent to a server. The sample library has 30 titles with cover art, multiple copies, 10 members, and a mix of active and overdue loans. Covers come from Open Library by ISBN, with a generated fallback when a cover is missing.
+
+The staff desk asks for an administrator sign-in. GitHub Pages only serves static files, so this is a client-side demo gate: the repository stores a salted PBKDF2-SHA256 hash, not a password, and the session lives in this tab until logout or eight hours. A real deployment would check that password on a server, for example with ASP.NET Core Identity. Resetting the sample library is on the console, after signing in.

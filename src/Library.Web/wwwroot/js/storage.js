@@ -21,6 +21,15 @@ window.arLibrary = {
     localStorage.setItem("ar-library-theme", next);
     document.documentElement.setAttribute("data-theme", next);
   },
+  sessionLoad: function (key) {
+    return sessionStorage.getItem(key);
+  },
+  sessionSave: function (key, value) {
+    sessionStorage.setItem(key, value);
+  },
+  sessionRemove: function (key) {
+    sessionStorage.removeItem(key);
+  },
   // "ok" is a real bitmap, "bad" is a 404, empty file, or tiny placeholder, "pending" is still loading.
   coverStatus: function (img) {
     if (!img) return "pending";
