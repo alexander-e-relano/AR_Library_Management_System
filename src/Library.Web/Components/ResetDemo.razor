@@ -1,0 +1,37 @@
+<button type="button" class="@Css" @onclick="Ask">
+    <span class="wide">@Label</span>
+    <span class="narrow">Reset</span>
+</button>
+
+@if (open)
+{
+    <div class="modal-backdrop" @onclick="Cancel">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reset-title" @onclick:stopPropagation="true">
+            <h2 id="reset-title">Reset demo data?</h2>
+            <p>This replaces the catalog, ledger, members, and loans stored in this browser with the sample library.</p>
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" @onclick="Cancel">Cancel</button>
+                <button type="button" class="btn danger" @onclick="Confirm">Reset</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Label { get; set; } = "Reset demo data";
+    [Parameter] public string Css { get; set; } = "btn ghost";
+    [Inject] private LibraryApp App { get; set; } = default!;
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    private bool open;
+
+    private void Ask() => open = true;
+    private void Cancel() => open = false;
+
+    private async Task Confirm()
+    {
+        open = false;
+        await App.ResetAsync();
+        Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+    }
+}

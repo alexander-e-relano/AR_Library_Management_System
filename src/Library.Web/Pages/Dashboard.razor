@@ -1,4 +1,5 @@
-@page "/"
+@page "/desk"
+@layout MainLayout
 @inject LibraryApp App
 
 <PageTitle>Dashboard · AR Library</PageTitle>
@@ -32,7 +33,7 @@
     <article class="panel">
         <div class="panel-head">
             <h2>Overdue</h2>
-            <a href="reports">Full report</a>
+            <a href="desk/reports">Full report</a>
         </div>
         @if (overdue.Count == 0)
         {
@@ -71,7 +72,7 @@
     <article class="panel">
         <div class="panel-head">
             <h2>Recent stock movement</h2>
-            <a href="inventory">Ledger</a>
+            <a href="desk/inventory">Ledger</a>
         </div>
         <div class="table-wrap">
             <table>
@@ -102,7 +103,7 @@
 <article class="panel">
     <div class="panel-head">
         <h2>Balances due</h2>
-        <a href="members">Members</a>
+        <a href="desk/members">Members</a>
     </div>
     @if (balances.Count == 0)
     {

@@ -1,0 +1,18 @@
+<section class="shelf">
+    <div class="shelf-head">
+        <h2>@Title</h2>
+        <a href="@SeeAll">See all</a>
+    </div>
+    <div class="shelf-row" tabindex="0" aria-label="@Title">
+        @foreach (var book in Books)
+        {
+            <BookCard Book="book" />
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string SeeAll { get; set; } = "";
+    [Parameter] public IEnumerable<BookSummary> Books { get; set; } = [];
+}

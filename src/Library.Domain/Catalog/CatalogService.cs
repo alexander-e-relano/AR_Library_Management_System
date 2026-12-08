@@ -9,7 +9,9 @@ public static class CatalogService
         string author,
         string genre,
         int year,
-        DateOnly asOf)
+        DateOnly asOf,
+        string? format = null,
+        string? description = null)
     {
         ArgumentNullException.ThrowIfNull(store);
 
@@ -37,7 +39,9 @@ public static class CatalogService
             Name = name.Trim(),
             Author = author.Trim(),
             Genre = genre.Trim(),
-            Year = year
+            Year = year,
+            Format = string.IsNullOrWhiteSpace(format) ? "Paperback" : format.Trim(),
+            Description = description?.Trim() ?? ""
         };
         store.Titles.Add(added);
         return added;
@@ -45,6 +49,9 @@ public static class CatalogService
 
     public static string NormalizeIsbn(string isbn) =>
         new string(isbn.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
+
+    public static string IsbnDigits(string isbn) =>
+        new string((isbn ?? "").Where(char.IsDigit).ToArray());
 
     internal static Title Require(LibraryStore store, Guid titleId) =>
         store.Titles.SingleOrDefault(title => title.Id == titleId)

@@ -1,0 +1,48 @@
+<div class="cover @(_failed ? "is-fallback" : null)" style="@(_failed ? $"background:{Color}" : null)">
+    @if (!_failed && Url is not null)
+    {
+        <img src="@Url" alt="@Alt" loading="@(Eager ? "eager" : "lazy")" @onerror="Fail" />
+    }
+    else
+    {
+        <div class="cover-fallback">
+            <strong>@Title</strong>
+            <span>@Author</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Isbn { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Author { get; set; } = "";
+    [Parameter] public string Alt { get; set; } = "";
+    [Parameter] public bool Eager { get; set; }
+
+    private bool _failed;
+
+    private string? Url
+    {
+        get
+        {
+            var digits = CatalogService.IsbnDigits(Isbn);
+            return digits.Length >= 10
+                ? $"https://covers.openlibrary.org/b/isbn/{digits}-M.jpg?default=false"
+                : null;
+        }
+    }
+
+    private string Color
+    {
+        get
+        {
+            string[] palette = ["#8e1b2c", "#1f3a5f", "#1e4d3a", "#6b3f1f", "#3d2c5a", "#8a3d12", "#9a3b4a", "#234e52"];
+            var hash = 0;
+            foreach (var ch in Title)
+                hash = (hash * 31 + ch) & 0x7fffffff;
+            return palette[hash % palette.Length];
+        }
+    }
+
+    private void Fail() => _failed = true;
+}

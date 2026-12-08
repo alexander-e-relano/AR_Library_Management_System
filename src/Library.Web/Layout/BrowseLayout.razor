@@ -1,0 +1,87 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject LibraryApp App
+@inject NavigationManager Navigation
+
+<div class="store">
+    <header class="store-header">
+        <div class="store-top">
+            <a class="store-brand" href="">
+                <span class="brand-mark">AR</span>
+                <span>AR Library</span>
+            </a>
+            <form class="store-search" @onsubmit="Search" @onsubmit:preventDefault>
+                <label class="sr-only" for="catalog-search">Search the catalog</label>
+                <input id="catalog-search" type="search" placeholder="Search title, author, or ISBN" @bind="query" @bind:event="oninput" />
+                <button class="btn" type="submit">Search</button>
+            </form>
+            <a class="staff-link" href="desk">Staff desk</a>
+        </div>
+        @if (App.Ready)
+        {
+            <nav class="genre-nav" aria-label="Genres">
+                @foreach (var genre in LibraryQueries.Genres(App.Store))
+                {
+                    <NavLink href="@($"genre/{Uri.EscapeDataString(genre)}")">@genre</NavLink>
+                }
+            </nav>
+        }
+    </header>
+    <main class="store-main">
+        @if (App.Ready)
+        {
+            @Body
+        }
+        else
+        {
+            <p class="loading">Opening the shelves…</p>
+        }
+    </main>
+    <footer class="store-footer">
+        <p>Borrowing is handled at the staff desk. This demo keeps its data in your browser.</p>
+        <div class="footer-actions">
+            <a href="desk">Staff desk</a>
+            <ResetDemo Css="text-button" Label="Reset demo data" />
+        </div>
+    </footer>
+</div>
+
+@code {
+    private string query = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        SyncQuery();
+        await App.InitializeAsync();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        SyncQuery();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SyncQuery()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        query = "";
+        var raw = uri.Query.TrimStart('?');
+        if (raw.Length == 0)
+            return;
+        foreach (var part in raw.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var bits = part.Split('=', 2);
+            if (bits.Length == 2 && bits[0] == "q")
+                query = Uri.UnescapeDataString(bits[1].Replace("+", " "));
+        }
+    }
+
+    private void Search()
+    {
+        var term = query.Trim();
+        Navigation.NavigateTo(string.IsNullOrEmpty(term) ? "search" : $"search?q={Uri.EscapeDataString(term)}");
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

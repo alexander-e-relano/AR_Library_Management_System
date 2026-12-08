@@ -1,0 +1,121 @@
+@implements IDisposable
+@inject IJSRuntime Js
+
+<section class="hero @(_reduced ? "hero-still" : null)" tabindex="0" aria-roledescription="carousel" aria-label="Featured collections"
+         @onkeydown="OnKey" @onmouseenter="Pause" @onmouseleave="Resume" @onfocusin="Pause" @onfocusout="Resume">
+    <p class="sr-only" aria-live="polite">@Slides[_index].Heading, @(_index + 1) of @Slides.Count</p>
+    <div class="hero-viewport">
+        <div class="hero-track" style="@TrackStyle">
+            @foreach (var slide in Slides)
+            {
+                <article class="hero-slide">
+                    <div class="hero-copy">
+                        <p class="kicker">Featured collection</p>
+                        <h2>@slide.Heading</h2>
+                        <p>@slide.Blurb</p>
+                        <a class="btn" href="@slide.Href">See all</a>
+                    </div>
+                    <div class="hero-covers">
+                        @foreach (var book in slide.Books.Take(4))
+                        {
+                            <a href="@($"book/{book.TitleId}")" aria-label="@book.Name">
+                                <BookCover Isbn="@book.Isbn" Title="@book.Name" Author="@book.Author" Eager="true" Alt="" />
+                            </a>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    </div>
+    <button type="button" class="hero-arrow prev" @onclick="Prev" aria-label="Previous collection">‹</button>
+    <button type="button" class="hero-arrow next" @onclick="Next" aria-label="Next collection">›</button>
+    <div class="hero-dots">
+        @for (var i = 0; i < Slides.Count; i++)
+        {
+            var index = i;
+            <button type="button" class="@(index == _index ? "on" : null)" aria-label="@($"Show {Slides[index].Heading}")" aria-current="@(index == _index)" @onclick="() => Go(index)"></button>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<HeroSlide> Slides { get; set; } = [];
+
+    private int _index;
+    private bool _paused;
+    private bool _reduced;
+    private bool _started;
+    private CancellationTokenSource? _cancel;
+
+    private string TrackStyle => $"transform: translateX(-{_index * 100}%)";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _started || Slides.Count < 2)
+            return;
+
+        _started = true;
+        try
+        {
+            _reduced = await Js.InvokeAsync<bool>("arLibrary.prefersReducedMotion");
+        }
+        catch (JSException)
+        {
+            _reduced = false;
+        }
+
+        if (_reduced)
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        _cancel = new CancellationTokenSource();
+        _ = RotateAsync(_cancel.Token);
+    }
+
+    private async Task RotateAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(6.5), token);
+                if (_paused)
+                    continue;
+                Next();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void OnKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "ArrowRight")
+            Next();
+        else if (args.Key == "ArrowLeft")
+            Prev();
+    }
+
+    private void Next() => Go(_index + 1);
+    private void Prev() => Go(_index - 1);
+
+    private void Go(int index)
+    {
+        if (Slides.Count == 0)
+            return;
+        _index = (index % Slides.Count + Slides.Count) % Slides.Count;
+    }
+
+    private void Pause() => _paused = true;
+    private void Resume() => _paused = false;
+
+    public void Dispose()
+    {
+        _cancel?.Cancel();
+        _cancel?.Dispose();
+    }
+}

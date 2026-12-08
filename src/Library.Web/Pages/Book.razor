@@ -1,0 +1,106 @@
+@page "/book/{TitleId:guid}"
+@inject LibraryApp App
+
+@if (title is null)
+{
+    <PageTitle>Not found · AR Library</PageTitle>
+    <h1>Title not found</h1>
+    <p class="lede"><a href="">Back to the shelves</a></p>
+}
+else
+{
+    <PageTitle>@title.Name · AR Library</PageTitle>
+    <article class="detail">
+        <BookCover Isbn="@title.Isbn" Title="@title.Name" Author="@title.Author" Eager="true" Alt="" />
+        <div>
+            <p class="kicker">@title.Genre</p>
+            <h1>@title.Name</h1>
+            <p class="detail-author">@title.Author</p>
+            <p class="book-format">@title.Format · @title.Year · ISBN @title.Isbn</p>
+            <p class="avail @tone detail-avail">@availability.Label</p>
+            @if (!string.IsNullOrWhiteSpace(title.Description))
+            {
+                <p class="blurb">@title.Description</p>
+            }
+        </div>
+    </article>
+
+    <section class="panel">
+        <h2>Copies</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Barcode</th>
+                        <th>Condition</th>
+                        <th>Status</th>
+                        <th>Due</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var copy in copies)
+                    {
+                        <tr>
+                            <td><code>@copy.Barcode</code></td>
+                            <td>@copy.Condition</td>
+                            <td><Badge Text="@StatusText(copy.Status)" Tone="@StatusTone(copy.Status)" /></td>
+                            <td>@(copy.DueOn is DateOnly due ? TextFormat.Date(due) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @if (byAuthor.Count > 0)
+    {
+        <Shelf Title="@($"More from {title.Author}")" SeeAll="@($"search?q={Uri.EscapeDataString(title.Author)}")" Books="byAuthor" />
+    }
+    @if (inGenre.Count > 0)
+    {
+        <Shelf Title="@($"More {title.Genre}")" SeeAll="@($"genre/{Uri.EscapeDataString(title.Genre)}")" Books="inGenre" />
+    }
+}
+
+@code {
+    [Parameter] public Guid TitleId { get; set; }
+
+    private Title? title;
+    private Availability availability;
+    private string tone = "none";
+    private IReadOnlyList<CopyLine> copies = [];
+    private IReadOnlyList<BookSummary> byAuthor = [];
+    private IReadOnlyList<BookSummary> inGenre = [];
+
+    protected override void OnParametersSet()
+    {
+        title = App.Store.Titles.SingleOrDefault(item => item.Id == TitleId);
+        if (title is null)
+            return;
+
+        availability = BrowseCatalog.AvailabilityFor(App.Store, title.Id, App.Today);
+        tone = availability.State switch
+        {
+            AvailabilityState.InStock => "in",
+            AvailabilityState.AllOnLoan => "out",
+            _ => "none"
+        };
+        copies = BrowseCatalog.Copies(App.Store, title.Id);
+        byAuthor = BrowseCatalog.MoreByAuthor(App.Store, title, App.Today);
+        inGenre = BrowseCatalog.MoreInGenre(App.Store, title, App.Today).Take(12).ToList();
+    }
+
+    private static string StatusText(CopyStatus status) => status switch
+    {
+        CopyStatus.OnLoan => "On loan",
+        CopyStatus.WrittenOff => "Written off",
+        _ => "Available"
+    };
+
+    private static string StatusTone(CopyStatus status) => status switch
+    {
+        CopyStatus.OnLoan => "onloan",
+        CopyStatus.WrittenOff => "writtenoff",
+        _ => "available"
+    };
+}

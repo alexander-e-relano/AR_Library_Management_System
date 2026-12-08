@@ -1,0 +1,169 @@
+@page "/search"
+@page "/genre/{GenreName}"
+@page "/collection/{Slug}"
+@inject LibraryApp App
+@inject NavigationManager Navigation
+
+<PageTitle>@HeadingText · AR Library</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>@HeadingText</h1>
+        <p class="lede">@books.Count titles</p>
+    </div>
+</header>
+
+<div class="result-filters">
+    @if (Slug is null)
+    {
+        <label class="field">
+            <span>Genre</span>
+            <select value="@genre" @onchange="OnGenre">
+                <option value="">All genres</option>
+                @foreach (var item in LibraryQueries.Genres(App.Store))
+                {
+                    <option value="@item">@item</option>
+                }
+            </select>
+        </label>
+    }
+    <label class="field">
+        <span>Availability</span>
+        <select value="@availability" @onchange="OnAvailability">
+            <option value="any">Any</option>
+            <option value="available">Available</option>
+            <option value="onloan">All on loan</option>
+            <option value="out">Not in stock</option>
+        </select>
+    </label>
+    <label class="field">
+        <span>Sort</span>
+        <select value="@sort" @onchange="OnSort">
+            <option value="title">Title</option>
+            <option value="author">Author</option>
+            <option value="newest">Newest</option>
+            <option value="available">Most available</option>
+        </select>
+    </label>
+</div>
+
+@if (books.Count == 0)
+{
+    <p class="empty">Nothing on this shelf matches.</p>
+}
+else
+{
+    <div class="book-grid">
+        @foreach (var book in books)
+        {
+            <BookCard Book="book" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? GenreName { get; set; }
+    [Parameter] public string? Slug { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "genre")] public string? GenreQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "availability")] public string? AvailabilityQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? SortQuery { get; set; }
+
+    private string genre = "";
+    private string availability = "any";
+    private string sort = "title";
+    private IReadOnlyList<BookSummary> books = [];
+    private string HeadingText = "All titles";
+
+    protected override void OnParametersSet()
+    {
+        genre = GenreName ?? GenreQuery ?? "";
+        availability = AvailabilityQuery is "available" or "onloan" or "out" ? AvailabilityQuery : "any";
+        sort = SortQuery is "author" or "newest" or "available" ? SortQuery : "title";
+        HeadingText = Slug switch
+        {
+            "new-arrivals" => "New arrivals",
+            "staff-picks" => "Staff picks",
+            "most-borrowed" => "Most borrowed",
+            _ when !string.IsNullOrWhiteSpace(GenreName) => GenreName,
+            _ when !string.IsNullOrWhiteSpace(Q) => $"Results for “{Q}”",
+            _ => "All titles"
+        };
+        books = Load();
+    }
+
+    private IReadOnlyList<BookSummary> Load()
+    {
+        var filter = availability switch
+        {
+            "available" => AvailabilityFilter.Available,
+            "onloan" => AvailabilityFilter.OnLoan,
+            "out" => AvailabilityFilter.OutOfStock,
+            _ => AvailabilityFilter.Any
+        };
+        var order = sort switch
+        {
+            "author" => BrowseSort.Author,
+            "newest" => BrowseSort.Newest,
+            "available" => BrowseSort.MostAvailable,
+            _ => BrowseSort.Title
+        };
+
+        if (Slug is "new-arrivals" or "staff-picks" or "most-borrowed")
+        {
+            var source = Slug switch
+            {
+                "new-arrivals" => BrowseCatalog.NewArrivals(App.Store, App.Today),
+                "staff-picks" => BrowseCatalog.StaffPicks(App.Store, App.Today),
+                _ => BrowseCatalog.MostBorrowed(App.Store, App.Today)
+            };
+            if (filter == AvailabilityFilter.Any && order == BrowseSort.Title && Slug != "new-arrivals")
+                return source;
+            if (Slug == "new-arrivals" && filter == AvailabilityFilter.Any && order == BrowseSort.Title)
+                return source;
+            return BrowseCatalog.Arrange(source, filter, order);
+        }
+
+        return BrowseCatalog.Search(App.Store, App.Today, Q, string.IsNullOrWhiteSpace(genre) ? null : genre, filter, order);
+    }
+
+    private void OnGenre(ChangeEventArgs args)
+    {
+        var next = args.Value?.ToString() ?? "";
+        if (GenreName is not null)
+        {
+            if (string.IsNullOrEmpty(next))
+                Navigation.NavigateTo(WithQuery("search", availability, sort, Q, null));
+            else
+                Navigation.NavigateTo(WithQuery($"genre/{Uri.EscapeDataString(next)}", availability, sort, Q, null));
+            return;
+        }
+
+        Navigation.NavigateTo(WithQuery("search", availability, sort, Q, next));
+    }
+
+    private void OnAvailability(ChangeEventArgs args) =>
+        Navigation.NavigateTo(WithQuery(CurrentPath(), args.Value?.ToString() ?? "any", sort, Q, GenreName is null ? genre : null));
+
+    private void OnSort(ChangeEventArgs args) =>
+        Navigation.NavigateTo(WithQuery(CurrentPath(), availability, args.Value?.ToString() ?? "title", Q, GenreName is null ? genre : null));
+
+    private string CurrentPath() =>
+        Slug is not null ? $"collection/{Slug}"
+        : GenreName is not null ? $"genre/{Uri.EscapeDataString(GenreName)}"
+        : "search";
+
+    private static string WithQuery(string path, string availability, string sort, string? term, string? genre)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(term))
+            parts.Add("q=" + Uri.EscapeDataString(term));
+        if (!string.IsNullOrWhiteSpace(genre))
+            parts.Add("genre=" + Uri.EscapeDataString(genre));
+        if (availability is "available" or "onloan" or "out")
+            parts.Add("availability=" + availability);
+        if (sort is "author" or "newest" or "available")
+            parts.Add("sort=" + sort);
+        return parts.Count == 0 ? path : path + "?" + string.Join("&", parts);
+    }
+}

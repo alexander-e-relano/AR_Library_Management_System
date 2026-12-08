@@ -1,6 +1,6 @@
 # AR Library Management System
 
-A browser-based library desk for catalog, inventory, members, and circulation. Titles are separate from physical copies, stock is an append-only ledger, and each loan is posted only after every rule passes.
+A browser library: a public shelf for browsing, and a staff desk for catalog, inventory, members, and circulation. Titles are separate from physical copies, stock is an append-only ledger, and each loan is posted only after every rule passes. Availability on the shelf is derived from that ledger.
 
 **Stack:** .NET 10, Blazor WebAssembly, C#, xUnit, GitHub Pages.
 
@@ -26,4 +26,4 @@ The dev server hosts the app at `http://localhost:5251/AR_Library_Management_Sys
 
 ## Demo data
 
-Data stays in this browser (`localStorage`). Nothing is sent to a server. **Reset demo data** restores the sample library: 30 titles, multiple copies, 10 members, and a mix of active and overdue loans.
+Data stays in this browser (`localStorage`). Nothing is sent to a server. **Reset demo data** restores the sample library: 30 titles with cover art, multiple copies, 10 members, and a mix of active and overdue loans. Covers come from Open Library by ISBN, with a generated fallback when a cover is missing.

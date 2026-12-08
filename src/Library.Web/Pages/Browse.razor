@@ -1,0 +1,38 @@
+@page "/"
+@inject LibraryApp App
+
+<PageTitle>AR Library</PageTitle>
+<h1 class="sr-only">Browse the shelves</h1>
+
+<Hero Slides="slides" />
+
+<Shelf Title="New arrivals" SeeAll="collection/new-arrivals" Books="arrivals.Take(12)" />
+<Shelf Title="Staff picks" SeeAll="collection/staff-picks" Books="picks" />
+<Shelf Title="Most borrowed" SeeAll="collection/most-borrowed" Books="borrowed.Take(12)" />
+
+@foreach (var genre in genres)
+{
+    <Shelf Title="@genre" SeeAll="@($"genre/{Uri.EscapeDataString(genre)}")" Books="BrowseCatalog.ByGenre(App.Store, genre, App.Today).Take(12)" />
+}
+
+@code {
+    private IReadOnlyList<HeroSlide> slides = [];
+    private IReadOnlyList<BookSummary> arrivals = [];
+    private IReadOnlyList<BookSummary> picks = [];
+    private IReadOnlyList<BookSummary> borrowed = [];
+    private IReadOnlyList<string> genres = [];
+
+    protected override void OnInitialized()
+    {
+        arrivals = BrowseCatalog.NewArrivals(App.Store, App.Today);
+        picks = BrowseCatalog.StaffPicks(App.Store, App.Today);
+        borrowed = BrowseCatalog.MostBorrowed(App.Store, App.Today);
+        genres = LibraryQueries.Genres(App.Store);
+        slides =
+        [
+            new("New arrivals", "Titles from 2011 on, the recent end of the collection.", "collection/new-arrivals", arrivals),
+            new("Staff picks", "Eight books the desk keeps recommending.", "collection/staff-picks", picks),
+            new("Most borrowed", "What readers have actually taken home.", "collection/most-borrowed", borrowed)
+        ];
+    }
+}

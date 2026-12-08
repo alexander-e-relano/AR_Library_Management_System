@@ -1,0 +1,19 @@
+<a class="book-card" href="@($"book/{Book.TitleId}")">
+    <BookCover Isbn="@Book.Isbn" Title="@Book.Name" Author="@Book.Author" Eager="@Eager" />
+    <h3>@Book.Name</h3>
+    <p class="book-author">@Book.Author</p>
+    <p class="book-format">@Book.Format</p>
+    <p class="avail @Tone">@Book.Availability.Label</p>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public BookSummary Book { get; set; } = default!;
+    [Parameter] public bool Eager { get; set; }
+
+    private string Tone => Book.Availability.State switch
+    {
+        AvailabilityState.InStock => "in",
+        AvailabilityState.AllOnLoan => "out",
+        _ => "none"
+    };
+}

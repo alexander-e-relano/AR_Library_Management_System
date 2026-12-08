@@ -8,4 +8,6 @@ public sealed class Title
     public string Author { get; set; } = "";
     public string Genre { get; set; } = "";
     public int Year { get; set; }
+    public string Format { get; set; } = "Paperback";
+    public string Description { get; set; } = "";
 }

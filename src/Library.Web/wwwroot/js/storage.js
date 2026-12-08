@@ -4,5 +4,8 @@ window.arLibrary = {
   },
   save: function (key, json) {
     localStorage.setItem(key, json);
+  },
+  prefersReducedMotion: function () {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 };
