@@ -23,7 +23,7 @@ public readonly record struct Availability(int OnHand, int Available, int OnLoan
     {
         AvailabilityState.InStock => $"Available · {Available} of {OnHand}",
         AvailabilityState.AllOnLoan when NextDue is DateOnly due =>
-            $"All on loan · due {due.ToString("d MMM", CultureInfo.InvariantCulture)}",
+            $"All on loan · next due {due.ToString("d MMM", CultureInfo.InvariantCulture)}",
         AvailabilityState.AllOnLoan => "All on loan",
         _ => "Not in stock"
     };

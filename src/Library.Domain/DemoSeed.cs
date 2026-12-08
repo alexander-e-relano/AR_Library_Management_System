@@ -154,8 +154,90 @@ public static class DemoSeed
                 new OrderLine(titles["Patron Saints of Nothing"].Id, 2, 530m)
             ]);
 
+        ApplyFacts(store);
+        SeedReviews(store, titles, today, maria, juan, andrea, paolo, liza, rafael);
         return store;
     }
+
+    private static void ApplyFacts(LibraryStore store)
+    {
+        foreach (var title in store.Titles)
+        {
+            if (!Facts.TryGetValue(title.Name, out var fact))
+                continue;
+            title.Publisher = fact.Publisher;
+            title.Pages = fact.Pages;
+            title.Language = "English";
+            title.CallNumber = fact.CallNumber;
+            title.Description = title.Description.Trim() + " " + fact.More;
+        }
+    }
+
+    private static void SeedReviews(
+        LibraryStore store,
+        Dictionary<string, Title> titles,
+        DateOnly today,
+        Member maria,
+        Member juan,
+        Member andrea,
+        Member paolo,
+        Member liza,
+        Member rafael)
+    {
+        void Add(string book, Member member, int rating, string headline, string body, int daysAgo) =>
+            ReviewService.Add(store, titles[book].Id, member.Id, rating, headline, body, today.AddDays(-daysAgo));
+
+        Add("Sapiens", maria, 5, "The long view",
+            "I kept stopping to tell someone the chapter I had just finished. It earns the reread.", 12);
+        Add("Sapiens", juan, 4, "Big and brisk",
+            "A fast tour of a huge subject. A few leaps are simplified, and the pace still works.", 9);
+        Add("Sapiens", andrea, 5, "Desk copy",
+            "The one I point staff to when they want a history that is not a textbook.", 6);
+        Add("Sapiens", paolo, 3, "Engaging, then thin",
+            "The opening is excellent. Later chapters move too quickly over the evidence.", 2);
+        Add("Circe", liza, 5, "Quiet and fierce",
+            "I read it in two sittings and immediately wanted the next Miller.", 20);
+        Add("Circe", rafael, 4, "Better than I expected",
+            "I do not usually pick myth retellings. This one has a real voice.", 4);
+        Add("Clean Code", andrea, 4, "Useful and stern",
+            "I disagree with some of the examples and still cleaned up a module after chapter two.", 15);
+    }
+
+    private readonly record struct Fact(string Publisher, int Pages, string CallNumber, string More);
+
+    private static readonly Dictionary<string, Fact> Facts = new(StringComparer.Ordinal)
+    {
+        ["Noli Me Tangere"] = new("Penguin Classics", 444, "FIC RIZ", "The Penguin edition is the English text we lend."),
+        ["Pride and Prejudice"] = new("Penguin Classics", 480, "FIC AUS", "The conversations are the plot, and they are sharper than the adaptations."),
+        ["The Great Gatsby"] = new("Scribner", 180, "FIC FIT", "Short enough to finish in a weekend, and it stays with you longer than that."),
+        ["The Hobbit"] = new("Houghton Mifflin Harcourt", 300, "FIC TOL", "The journey starts at a round door and does not stay comfortable."),
+        ["1984"] = new("Signet", 328, "FIC ORW", "A warning about language as much as about cameras."),
+        ["Things Fall Apart"] = new("Anchor Books", 209, "FIC ACH", "The village is drawn from the inside, before the outsiders arrive."),
+        ["Dune"] = new("Ace", 688, "SF HER", "Politics, ecology, and a desert that punishes anyone who wastes water."),
+        ["One Hundred Years of Solitude"] = new("Harper Perennial", 417, "FIC GAR", "Names repeat until the family and the town are the same story."),
+        ["A Brief History of Time"] = new("Bantam", 212, "523 HAW", "Written for a reader who wants the ideas without the coursework."),
+        ["The Pragmatic Programmer"] = new("Addison-Wesley", 352, "005 HUN", "Advice you can apply on the next change, not only on a greenfield rewrite."),
+        ["The Housekeeper and the Professor"] = new("Picador", 180, "FIC OGA", "Baseball, numbers, and a memory that resets every eighty minutes."),
+        ["Domain-Driven Design"] = new("Addison-Wesley", 529, "005 EVA", "A case for naming software the way the people who use it already talk."),
+        ["The Kite Runner"] = new("Riverhead Books", 371, "FIC HOS", "A childhood promise becomes the thing an adult has to answer for."),
+        ["The Book Thief"] = new("Knopf", 552, "FIC ZUS", "Death tells it, and the books she steals are how she stays human."),
+        ["Clean Code"] = new("Prentice Hall", 431, "005 MAR", "Opinionated, and most of the opinions survive contact with a real codebase."),
+        ["Sapiens"] = new("Harper", 443, "909 HAR", "It moves from foragers to empires and the stories that hold large groups together."),
+        ["Thinking, Fast and Slow"] = new("Farrar, Straus and Giroux", 499, "153 KAH", "A field guide to the shortcuts a mind takes when it is in a hurry."),
+        ["The Night Circus"] = new("Anchor Books", 387, "FIC MOR", "The tents change every night, and so does the contest inside them."),
+        ["The Song of Achilles"] = new("Ecco", 416, "FIC MIL", "A war story told by the person who loved the hero before the war."),
+        ["Braiding Sweetgrass"] = new("Milkweed Editions", 390, "508 KIM", "Essays that treat plants as teachers rather than as inventory."),
+        ["The Martian"] = new("Broadway Books", 369, "SF WEI", "Survival reduced to potatoes, math, and a stubborn sense of humor."),
+        ["The Gene"] = new("Scribner", 592, "576 MUK", "A history of heredity that keeps the people in the story, not only the molecules."),
+        ["Designing Data-Intensive Applications"] = new("O'Reilly Media", 616, "005 KLE", "The book we lend when someone has to choose a database and defend the choice."),
+        ["Circe"] = new("Little, Brown and Company", 393, "FIC MIL", "Exile, witchcraft, and a goddess who learns the cost of her own power."),
+        ["Where the Crawdads Sing"] = new("G. P. Putnam's Sons", 384, "FIC OWE", "A murder mystery wrapped around a naturalist's childhood in the marsh."),
+        ["Atomic Habits"] = new("Avery", 320, "158 CLE", "The argument is that small repeats beat a plan you abandon in a week."),
+        ["Pachinko"] = new("Grand Central Publishing", 490, "FIC LEE", "A family saga that follows work, luck, and belonging across decades."),
+        ["Patron Saints of Nothing"] = new("Kokila", 323, "FIC RIB", "A return to the Philippines, and a cousin's death the family will not explain."),
+        ["Project Hail Mary"] = new("Ballantine Books", 476, "SF WEI", "A teacher with no memory of why he is on the ship, and a problem that will not wait."),
+        ["Klara and the Sun"] = new("Knopf", 303, "SF ISH", "An artificial friend tries to understand love by watching one household.")
+    };
 
     private static Member Member(
         LibraryStore store,

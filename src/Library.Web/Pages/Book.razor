@@ -10,46 +10,223 @@
 else
 {
     <PageTitle>@title.Name · AR Library</PageTitle>
-    <article class="detail">
+    <nav class="crumbs" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="">Home</a></li>
+            <li><a href="@($"genre/{Uri.EscapeDataString(title.Genre)}")">@title.Genre</a></li>
+            <li aria-current="page"><span class="crumb-current">@title.Name</span></li>
+        </ol>
+    </nav>
+
+    <article class="product">
         <BookCover Isbn="@title.Isbn" Title="@title.Name" Author="@title.Author" Eager="true" Alt="" />
-        <div>
-            <p class="kicker">@title.Genre</p>
+        <div class="product-info">
+            <div class="badge-row">
+                @if (availability.State == AvailabilityState.AllOnLoan)
+                {
+                    <span class="pill sold">All on loan</span>
+                }
+                @if (mostBorrowed)
+                {
+                    <span class="pill best">Most borrowed</span>
+                }
+                @if (BrowseCatalog.IsNewArrival(title))
+                {
+                    <span class="pill fresh">New arrival</span>
+                }
+            </div>
+            <p class="format-line">@title.Format</p>
             <h1>@title.Name</h1>
-            <p class="detail-author">@title.Author</p>
-            <p class="book-format">@title.Format · @title.Year · ISBN @title.Isbn</p>
-            <p class="avail @tone detail-avail">@availability.Label</p>
-            @if (!string.IsNullOrWhiteSpace(title.Description))
-            {
-                <p class="blurb">@title.Description</p>
-            }
+            <p class="byline">by <a href="@($"search?q={Uri.EscapeDataString(title.Author)}")">@title.Author</a></p>
+            <a class="rating-summary" href="#reviews">
+                <span class="star-row" aria-hidden="true">@Stars(Rounded(summary.Average))</span>
+                @if (summary.Count == 0)
+                {
+                    <span>No reviews yet</span>
+                }
+                else
+                {
+                    <span>@summary.Average.ToString("0.0", CultureInfo.InvariantCulture) (@summary.Count)</span>
+                }
+            </a>
+            <div class="buy-box">
+                <p class="avail @tone">@availability.Label</p>
+                <p class="terms">
+                    @(App.Store.Policy.LoanPeriodDays)-day loan · up to @App.Store.Policy.MaxOpenLoans at a time ·
+                    @TextFormat.Money(App.Store.Policy.DailyFineRate) a day if late
+                </p>
+            </div>
         </div>
     </article>
 
-    <section class="panel">
-        <h2>Copies</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Barcode</th>
-                        <th>Condition</th>
-                        <th>Status</th>
-                        <th>Due</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var copy in copies)
-                    {
+    <section class="overview">
+        <h2>Overview</h2>
+        <p class="@(overviewOpen ? null : "clamp")">@title.Description</p>
+        @if (title.Description.Length > 140)
+        {
+            <button type="button" class="text-button" @onclick="() => overviewOpen = !overviewOpen">
+                @(overviewOpen ? "Read less" : "Read more")
+            </button>
+        }
+    </section>
+
+    <div class="accordions">
+        <details class="accordion">
+            <summary>Book details</summary>
+            <dl class="facts">
+                <div><dt>ISBN</dt><dd>@title.Isbn</dd></div>
+                <div><dt>Publisher</dt><dd>@Shown(title.Publisher)</dd></div>
+                <div><dt>Year</dt><dd>@title.Year</dd></div>
+                <div><dt>Pages</dt><dd>@(title.Pages > 0 ? title.Pages.ToString() : "—")</dd></div>
+                <div><dt>Format</dt><dd>@title.Format</dd></div>
+                <div><dt>Language</dt><dd>@Shown(title.Language)</dd></div>
+                <div><dt>Call number</dt><dd>@Shown(title.CallNumber)</dd></div>
+            </dl>
+        </details>
+        <details class="accordion">
+            <summary>Copies</summary>
+            <div class="table-wrap">
+                <table>
+                    <thead>
                         <tr>
-                            <td><code>@copy.Barcode</code></td>
-                            <td>@copy.Condition</td>
-                            <td><Badge Text="@StatusText(copy.Status)" Tone="@StatusTone(copy.Status)" /></td>
-                            <td>@(copy.DueOn is DateOnly due ? TextFormat.Date(due) : "—")</td>
+                            <th>Barcode</th>
+                            <th>Condition</th>
+                            <th>Status</th>
+                            <th>Due</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach (var copy in copies)
+                        {
+                            <tr>
+                                <td><code>@copy.Barcode</code></td>
+                                <td>@copy.Condition</td>
+                                <td><Badge Text="@StatusText(copy.Status)" Tone="@StatusTone(copy.Status)" /></td>
+                                <td>@(copy.DueOn is DateOnly due ? TextFormat.Date(due) : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+        <details class="accordion">
+            <summary>Borrowing information</summary>
+            <div class="borrow-copy">
+                <p>A loan runs @App.Store.Policy.LoanPeriodDays days. A member may have @App.Store.Policy.MaxOpenLoans books out at once, and cannot take a second copy of a title they already have.</p>
+                <p>Overdue fines are @TextFormat.Money(App.Store.Policy.DailyFineRate) per day and are posted when the copy comes back. Returning a book damaged adds @TextFormat.Money(App.Store.Policy.DamageFee) and writes that copy off. Returning it lost adds @TextFormat.Money(App.Store.Policy.LossFee) and writes it off. Payments are taken separately at the desk.</p>
+            </div>
+        </details>
+    </div>
+
+    <section id="reviews" class="reviews">
+        <div class="shelf-head">
+            <h2>Reviews</h2>
+            @if (summary.Count > 0)
+            {
+                <label class="field compact">
+                    <span class="sr-only">Sort reviews</span>
+                    <select value="@sort" @onchange="OnSort">
+                        <option value="@ReviewSort.Newest">Newest</option>
+                        <option value="@ReviewSort.Highest">Highest</option>
+                        <option value="@ReviewSort.Lowest">Lowest</option>
+                    </select>
+                </label>
+            }
         </div>
+
+        @if (summary.Count == 0)
+        {
+            <p class="empty">No reviews yet. Be the first to leave one.</p>
+        }
+        else
+        {
+            <div class="rating-board">
+                <div>
+                    <strong>@summary.Average.ToString("0.0", CultureInfo.InvariantCulture)</strong>
+                    <p class="star-row" aria-hidden="true">@Stars(Rounded(summary.Average))</p>
+                    <p class="muted">@summary.Count @(summary.Count == 1 ? "review" : "reviews")</p>
+                </div>
+                <div class="dist">
+                    @foreach (var stars in new[] { 5, 4, 3, 2, 1 })
+                    {
+                        var share = summary.Count == 0 ? 0 : summary.CountFor(stars) * 100 / summary.Count;
+                        <div class="dist-row">
+                            <span>@stars</span>
+                            <div class="bar" aria-hidden="true"><span style="width:@(share)%"></span></div>
+                            <span>@summary.CountFor(stars)</span>
+                        </div>
+                    }
+                </div>
+            </div>
+            <ul class="review-list">
+                @foreach (var review in shownReviews)
+                {
+                    <li>
+                        <p class="star-row" aria-label="@review.Rating of 5">@Stars(review.Rating)</p>
+                        <h3>@review.Headline</h3>
+                        <p class="muted">@MemberName(review.MemberId) · @TextFormat.Date(review.WrittenOn)</p>
+                        <p>@review.Body</p>
+                    </li>
+                }
+            </ul>
+            @if (shownReviews.Count < listed.Count)
+            {
+                <button type="button" class="btn ghost" @onclick="ShowMore">Show more</button>
+            }
+        }
+
+        <form class="review-form" @onsubmit="PostReview" @onsubmit:preventDefault>
+            <h3>Write a review</h3>
+            @if (!string.IsNullOrEmpty(posted))
+            {
+                <p class="banner good" role="status">@posted</p>
+            }
+            <label class="field">
+                <span>Member</span>
+                <select @bind="memberId">
+                    <option value="">Choose</option>
+                    @foreach (var member in App.Store.Members.OrderBy(item => item.Name))
+                    {
+                        <option value="@member.Id">@member.Name</option>
+                    }
+                </select>
+                @if (FieldError("member") is string memberError)
+                {
+                    <small class="field-error">@memberError</small>
+                }
+            </label>
+            <div class="field">
+                <span>Rating</span>
+                <div class="star-picker" role="radiogroup" aria-label="Rating">
+                    @for (var star = 1; star <= 5; star++)
+                    {
+                        var value = star;
+                        <button type="button" class="@(rating >= value ? "on" : null)" aria-label="@($"{value} star")" aria-pressed="@(rating == value)" @onclick="() => rating = value">★</button>
+                    }
+                </div>
+                @if (FieldError("rating") is string ratingError)
+                {
+                    <small class="field-error">@ratingError</small>
+                }
+            </div>
+            <label class="field">
+                <span>Title</span>
+                <input @bind="headline" maxlength="80" />
+                @if (FieldError("headline") is string headlineError)
+                {
+                    <small class="field-error">@headlineError</small>
+                }
+            </label>
+            <label class="field">
+                <span>Review</span>
+                <textarea @bind="body" rows="4" maxlength="1000"></textarea>
+                @if (FieldError("body") is string bodyError)
+                {
+                    <small class="field-error">@bodyError</small>
+                }
+            </label>
+            <button type="submit" class="btn">Post review</button>
+        </form>
     </section>
 
     @if (byAuthor.Count > 0)
@@ -68,16 +245,39 @@ else
     private Title? title;
     private Availability availability;
     private string tone = "none";
+    private bool mostBorrowed;
+    private RatingSummary summary;
     private IReadOnlyList<CopyLine> copies = [];
     private IReadOnlyList<BookSummary> byAuthor = [];
     private IReadOnlyList<BookSummary> inGenre = [];
+    private IReadOnlyList<Review> listed = [];
+    private ReviewSort sort = ReviewSort.Newest;
+    private int visible = 3;
+    private bool overviewOpen;
+    private string memberId = "";
+    private int rating;
+    private string headline = "";
+    private string body = "";
+    private string? posted;
+    private Dictionary<string, string> fieldErrors = [];
+
+    private IReadOnlyList<Review> shownReviews => listed.Take(visible).ToList();
 
     protected override void OnParametersSet()
     {
         title = App.Store.Titles.SingleOrDefault(item => item.Id == TitleId);
+        visible = 3;
+        overviewOpen = false;
+        posted = null;
+        fieldErrors = [];
+        if (title is not null)
+            Load();
+    }
+
+    private void Load()
+    {
         if (title is null)
             return;
-
         availability = BrowseCatalog.AvailabilityFor(App.Store, title.Id, App.Today);
         tone = availability.State switch
         {
@@ -85,10 +285,54 @@ else
             AvailabilityState.AllOnLoan => "out",
             _ => "none"
         };
+        mostBorrowed = BrowseCatalog.IsMostBorrowed(App.Store, title.Id);
+        summary = ReviewService.Summary(App.Store, title.Id);
+        listed = ReviewService.List(App.Store, title.Id, sort);
         copies = BrowseCatalog.Copies(App.Store, title.Id);
         byAuthor = BrowseCatalog.MoreByAuthor(App.Store, title, App.Today);
         inGenre = BrowseCatalog.MoreInGenre(App.Store, title, App.Today).Take(12).ToList();
     }
+
+    private void ShowMore() => visible += 3;
+
+    private void OnSort(ChangeEventArgs args)
+    {
+        if (Enum.TryParse<ReviewSort>(args.Value?.ToString(), out var next))
+            sort = next;
+        visible = 3;
+        if (title is not null)
+            listed = ReviewService.List(App.Store, title.Id, sort);
+    }
+
+    private async Task PostReview()
+    {
+        posted = null;
+        if (title is null)
+            return;
+        if (!Guid.TryParse(memberId, out var id))
+            id = Guid.Empty;
+
+        var errors = ReviewService.Check(App.Store, title.Id, id, rating, headline, body);
+        fieldErrors = errors.GroupBy(error => error.Field).ToDictionary(group => group.Key, group => group.First().Message);
+        if (fieldErrors.Count > 0)
+            return;
+
+        ReviewService.Add(App.Store, title.Id, id, rating, headline, body, App.Today);
+        await App.SaveAsync();
+        headline = "";
+        body = "";
+        rating = 0;
+        posted = "Review posted.";
+        Load();
+    }
+
+    private string? FieldError(string field) =>
+        fieldErrors.TryGetValue(field, out var message) ? message : null;
+
+    private string MemberName(Guid id) =>
+        App.Store.Members.SingleOrDefault(member => member.Id == id)?.Name ?? "Member";
+
+    private static string Shown(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
     private static string StatusText(CopyStatus status) => status switch
     {
@@ -103,4 +347,13 @@ else
         CopyStatus.WrittenOff => "writtenoff",
         _ => "available"
     };
+
+    private static int Rounded(decimal average) =>
+        (int)decimal.Round(average, 0, MidpointRounding.AwayFromZero);
+
+    private static string Stars(int filled)
+    {
+        filled = Math.Clamp(filled, 0, 5);
+        return new string('★', filled) + new string('☆', 5 - filled);
+    }
 }

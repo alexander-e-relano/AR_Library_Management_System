@@ -33,7 +33,7 @@ public class AvailabilityTests
         Assert.Equal(AvailabilityState.AllOnLoan, availability.State);
         Assert.Equal(earlier.DueOn, availability.NextDue);
         Assert.Equal(
-            "All on loan · due " + earlier.DueOn.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture),
+            "All on loan · next due " + earlier.DueOn.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture),
             availability.Label);
     }
 

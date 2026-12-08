@@ -14,6 +14,7 @@ Live demo: https://alexander-e-relano.github.io/AR_Library_Management_System/
 - Members are active or expired. Expired members cannot borrow.
 - Issue and return validate every rule before they change any state: at most 6 open loans, a 14-day loan period, a copy cannot be on two open loans, and the same member cannot have two open loans of one title.
 - Overdue fines are computed at a configurable daily rate (default ₱10 per day) and stored as charges when the copy is returned. Damage and loss add a charge and a write-off. Payments are recorded separately. Balance is charges minus payments.
+- A member may leave one review per title. The rating is 1 to 5, and the average and distribution are counted from those reviews.
 
 ## Run locally
 

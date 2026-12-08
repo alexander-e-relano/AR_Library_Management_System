@@ -186,6 +186,19 @@ public static class BrowseCatalog
         };
     }
 
+    public static bool IsNewArrival(Title title) => title.Year >= NewArrivalFromYear;
+
+    public static bool IsMostBorrowed(LibraryStore store, Guid titleId)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        var counts = store.Titles.ToDictionary(
+            title => title.Id,
+            title => store.Loans.Count(loan => store.Copies.Any(copy => copy.Id == loan.CopyId && copy.TitleId == title.Id)));
+        if (!counts.TryGetValue(titleId, out var count) || count < 2)
+            return false;
+        return count == counts.Values.Max();
+    }
+
     private static BookSummary Summarize(LibraryStore store, Title title, DateOnly asOf)
     {
         var borrowCount = store.Loans.Count(loan =>
