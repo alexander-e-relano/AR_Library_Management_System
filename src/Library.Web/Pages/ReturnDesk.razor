@@ -1,0 +1,124 @@
+@page "/staff/return"
+@page "/desk/return"
+@layout MainLayout
+@inject LibraryApp App
+
+<PageTitle>Return · Staff console</PageTitle>
+<a class="back" href="staff">Console</a>
+<h1>Return</h1>
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <p class="banner bad" role="alert">@error</p>
+}
+@if (!string.IsNullOrEmpty(done))
+{
+    <p class="banner good" role="status">@done</p>
+}
+
+@if (step == 1)
+{
+    <section class="panel">
+        <h2>1 · Which copy</h2>
+        <p class="barcode-read">@(string.IsNullOrEmpty(barcode) ? "—" : barcode)</p>
+        <label class="field">
+            <span>Barcode</span>
+            <input @bind="barcode" @bind:event="oninput" autocomplete="off" />
+        </label>
+        <Keypad ValueChanged="AddKey" />
+        <button type="button" class="btn big" @onclick="() => Lookup(barcode)">Find loan</button>
+        <div class="choice-grid">
+            @foreach (var loan in LibraryQueries.Loans(App.Store, App.Today).Where(item => item.Open))
+            {
+                <button type="button" class="choice" @onclick="() => Lookup(loan.Barcode)">
+                    @loan.Title
+                    <small>@loan.Barcode · @loan.MemberName @(loan.DaysLate > 0 ? "· overdue" : "")</small>
+                </button>
+            }
+        </div>
+    </section>
+}
+else if (step == 2 && loan is not null)
+{
+    <section class="panel">
+        <h2>2 · Condition</h2>
+        <p>@loan.Title · <code>@loan.Barcode</code> · @loan.MemberName</p>
+        <p class="terms">If returned today: @(loan.ProjectedFine > 0 ? TextFormat.Money(loan.ProjectedFine) + " overdue" : "no overdue fine")</p>
+        <div class="choice-grid">
+            @foreach (var item in Enum.GetValues<ReturnDisposition>())
+            {
+                <button type="button" class="choice @(disposition == item ? "on" : null)" @onclick="() => disposition = item">@item</button>
+            }
+        </div>
+        <div class="actions">
+            <button type="button" class="btn ghost" @onclick="Clear">Back</button>
+            <button type="button" class="btn big" @onclick="Commit">Return copy</button>
+        </div>
+    </section>
+}
+
+@code {
+    private int step = 1;
+    private string barcode = "";
+    private string? error;
+    private string? done;
+    private LoanView? loan;
+    private ReturnDisposition disposition = ReturnDisposition.Good;
+
+    private void AddKey(string key)
+    {
+        if (key == "⌫")
+            barcode = barcode.Length == 0 ? "" : barcode[..^1];
+        else if (key == "C")
+            barcode = "";
+        else
+            barcode += key;
+    }
+
+    private void Lookup(string code)
+    {
+        error = null;
+        done = null;
+        barcode = code.Trim();
+        loan = LibraryQueries.Loans(App.Store, App.Today)
+            .FirstOrDefault(item => item.Open && string.Equals(item.Barcode, barcode, StringComparison.OrdinalIgnoreCase));
+        if (loan is null)
+        {
+            error = "No open loan has that barcode.";
+            return;
+        }
+        step = 2;
+    }
+
+    private async Task Commit()
+    {
+        error = null;
+        if (loan is null)
+            return;
+        try
+        {
+            var result = CirculationService.Return(App.Store, loan.LoanId, disposition, App.Today);
+            await App.SaveAsync();
+            done = result.SentToRepair
+                ? $"Returned {loan.Barcode}. Queued for repair."
+                : result.WrittenOff
+                    ? $"Returned {loan.Barcode}. Written off."
+                    : $"Returned {loan.Barcode}. Back on the shelf.";
+            if (result.OverdueFine + result.Penalty > 0)
+                done += $" Charge {TextFormat.Money(result.OverdueFine + result.Penalty)}.";
+            Clear();
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private void Clear()
+    {
+        step = 1;
+        barcode = "";
+        loan = null;
+        disposition = ReturnDisposition.Good;
+    }
+}

@@ -6,7 +6,7 @@ namespace Library.Web;
 
 public sealed class LibraryApp
 {
-    public const string StorageKey = "ar-library-demo-v4";
+    public const string StorageKey = "ar-library-demo-v5";
 
     private readonly IJSRuntime _js;
     private bool _initialized;
@@ -78,6 +78,9 @@ public sealed class LibraryApp
         store.Charges ??= [];
         store.Payments ??= [];
         store.Reviews ??= [];
+        store.Repairs ??= [];
+        foreach (var repair in store.Repairs)
+            repair.Events ??= [];
         foreach (var order in store.PurchaseOrders)
             order.Lines ??= [];
     }

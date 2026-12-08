@@ -19,6 +19,8 @@ public static class TextFormat
         LedgerEntryType.Receipt => "Receipt",
         LedgerEntryType.Adjustment => "Adjustment",
         LedgerEntryType.WriteOff => "Write-off",
+        LedgerEntryType.RepairOut => "To repair",
+        LedgerEntryType.RepairIn => "From repair",
         _ => type.ToString()
     };
 

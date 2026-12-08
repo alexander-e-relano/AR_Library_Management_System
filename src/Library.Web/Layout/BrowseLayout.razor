@@ -15,7 +15,7 @@
                 <input id="catalog-search" type="search" placeholder="Search title, author, or ISBN" @bind="query" @bind:event="oninput" />
                 <button class="btn" type="submit">Search</button>
             </form>
-            <a class="staff-link" href="desk">Staff desk</a>
+            <a class="staff-link" href="staff">Staff desk</a>
         </div>
         @if (App.Ready)
         {
@@ -40,7 +40,7 @@
     <footer class="store-footer">
         <p>Borrowing is handled at the staff desk. This demo keeps its data in your browser.</p>
         <div class="footer-actions">
-            <a href="desk">Staff desk</a>
+            <a href="staff">Staff desk</a>
             <ResetDemo Css="text-button" Label="Reset demo data" />
         </div>
     </footer>

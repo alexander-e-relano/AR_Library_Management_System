@@ -1,0 +1,119 @@
+@page "/staff/receive"
+@page "/desk/receive"
+@layout MainLayout
+@inject LibraryApp App
+
+<PageTitle>Receive · Staff console</PageTitle>
+<a class="back" href="staff">Console</a>
+<h1>Receive stock</h1>
+@if (!string.IsNullOrEmpty(message))
+{
+    <p class="banner good" role="status">@message</p>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <p class="banner bad" role="alert">@error</p>
+}
+
+<section class="panel">
+    <h2>Open orders</h2>
+    @foreach (var order in App.Store.PurchaseOrders.Where(item => item.Status == PurchaseOrderStatus.Open))
+    {
+        var vendor = App.Store.Vendors.Single(item => item.Id == order.VendorId);
+        <div class="order">
+            <strong>@order.Number</strong>
+            <span>@vendor.Name</span>
+            <button type="button" class="btn" @onclick="() => ReceiveOrder(order.Id)">Receive</button>
+        </div>
+    }
+    @if (!App.Store.PurchaseOrders.Any(item => item.Status == PurchaseOrderStatus.Open))
+    {
+        <p class="empty">No open purchase orders.</p>
+    }
+</section>
+
+<section class="panel">
+    <h2>Receive a title</h2>
+    <label class="field">
+        <span>Vendor</span>
+        <select @bind="vendorId">
+            @foreach (var vendor in App.Store.Vendors.OrderBy(item => item.Name))
+            {
+                <option value="@vendor.Id">@vendor.Name</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>Title</span>
+        <select @bind="titleId">
+            @foreach (var title in App.Store.Titles.OrderBy(item => item.Name))
+            {
+                <option value="@title.Id">@title.Name</option>
+            }
+        </select>
+    </label>
+    <div class="form-grid">
+        <label class="field">
+            <span>Quantity</span>
+            <input type="number" min="1" @bind="quantity" />
+        </label>
+        <label class="field">
+            <span>Unit cost</span>
+            <input type="number" min="0" step="0.01" @bind="unitCost" />
+        </label>
+    </div>
+    <button type="button" class="btn big" @onclick="ReceiveNew">Post receipt</button>
+</section>
+
+@code {
+    private string? message;
+    private string? error;
+    private string vendorId = "";
+    private string titleId = "";
+    private int quantity = 1;
+    private decimal unitCost = 100m;
+
+    protected override void OnInitialized()
+    {
+        vendorId = App.Store.Vendors.OrderBy(item => item.Name).FirstOrDefault()?.Id.ToString() ?? "";
+        titleId = App.Store.Titles.OrderBy(item => item.Name).FirstOrDefault()?.Id.ToString() ?? "";
+    }
+
+    private async Task ReceiveOrder(Guid id)
+    {
+        error = null;
+        message = null;
+        try
+        {
+            var copies = InventoryService.Receive(App.Store, id, App.Today, CopyCondition.New);
+            await App.SaveAsync();
+            message = $"Received {copies.Count} copies.";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task ReceiveNew()
+    {
+        error = null;
+        message = null;
+        if (!Guid.TryParse(vendorId, out var vendor) || !Guid.TryParse(titleId, out var title))
+        {
+            error = "Choose a vendor and a title.";
+            return;
+        }
+        try
+        {
+            var order = InventoryService.PlaceOrder(App.Store, vendor, App.Today, [new OrderLine(title, quantity, unitCost)]);
+            var copies = InventoryService.Receive(App.Store, order.Id, App.Today, CopyCondition.New);
+            await App.SaveAsync();
+            message = $"Received {copies.Count} copies on {order.Number}.";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

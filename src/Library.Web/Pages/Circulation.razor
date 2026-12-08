@@ -1,3 +1,4 @@
+@page "/staff/circulation"
 @page "/desk/circulation"
 @layout MainLayout
 @inject LibraryApp App
@@ -271,7 +272,9 @@
             var disposition = DispositionFor(loan.LoanId);
             var result = CirculationService.Return(App.Store, loan.LoanId, disposition, App.Today);
             await App.SaveAsync();
-            if (result.WrittenOff)
+            if (result.SentToRepair)
+                message = $"Returned {loan.Barcode} as damaged. Charge {TextFormat.Money(result.OverdueFine + result.Penalty)}. The copy is queued for repair.";
+            else if (result.WrittenOff)
                 message = $"Returned {loan.Barcode} as {disposition.ToString().ToLowerInvariant()}. Charge {TextFormat.Money(result.OverdueFine + result.Penalty)}. Write-off posted.";
             else if (result.OverdueFine > 0)
                 message = $"Returned {loan.Barcode}. Overdue fine {TextFormat.Money(result.OverdueFine)} posted.";

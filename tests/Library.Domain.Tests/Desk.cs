@@ -37,7 +37,7 @@ internal static class Desk
         foreach (var title in store.Titles)
         {
             var onHand = StockLedger.OnHand(store, title.Id);
-            var physical = store.Copies.Count(copy => copy.TitleId == title.Id && copy.Status != CopyStatus.WrittenOff);
+            var physical = store.Copies.Count(copy => copy.TitleId == title.Id && copy.Status is CopyStatus.Available or CopyStatus.OnLoan);
             Assert.Equal(physical, onHand);
             Assert.Equal(onHand, StockLedger.Position(store.Ledger.Where(entry => entry.TitleId == title.Id)).OnHand);
         }

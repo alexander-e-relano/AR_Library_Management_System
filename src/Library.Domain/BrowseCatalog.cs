@@ -52,6 +52,7 @@ public static class BrowseCatalog
         var onHand = StockLedger.OnHand(store, titleId);
         var available = store.Copies.Count(copy => copy.TitleId == titleId && copy.Status == CopyStatus.Available);
         var onLoan = store.Copies.Count(copy => copy.TitleId == titleId && copy.Status == CopyStatus.OnLoan);
+        var inRepair = store.Copies.Count(copy => copy.TitleId == titleId && copy.Status == CopyStatus.InRepair);
         DateOnly? nextDue = null;
         if (onLoan > 0)
         {
@@ -65,7 +66,7 @@ public static class BrowseCatalog
         if (available > 0)
             nextDue = null;
 
-        return new Availability(onHand, available, onLoan, nextDue);
+        return new Availability(onHand, available, onLoan, inRepair, nextDue);
     }
 
     public static IReadOnlyList<BookSummary> NewArrivals(LibraryStore store, DateOnly asOf) =>

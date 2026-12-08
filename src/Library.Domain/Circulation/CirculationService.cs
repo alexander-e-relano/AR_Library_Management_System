@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Library.Domain;
 
-public sealed record ReturnResult(Loan Loan, decimal OverdueFine, decimal Penalty, bool WrittenOff);
+public sealed record ReturnResult(Loan Loan, decimal OverdueFine, decimal Penalty, bool WrittenOff, bool SentToRepair);
 
 public static class CirculationService
 {
@@ -82,23 +82,23 @@ public static class CirculationService
             store.Charges.Add(NewCharge(loan, kind, penalty, asOf, description));
         }
 
-        var writtenOff = disposition is ReturnDisposition.Damaged or ReturnDisposition.Lost;
+        var writtenOff = disposition == ReturnDisposition.Lost;
+        var sentToRepair = disposition == ReturnDisposition.Damaged;
         if (writtenOff)
         {
-            if (disposition == ReturnDisposition.Damaged)
-                copy.Condition = CopyCondition.Poor;
-
-            var note = disposition == ReturnDisposition.Damaged
-                ? "Write-off, returned damaged"
-                : "Write-off, returned lost";
-            InventoryService.AppendWriteOff(store, copy, asOf, loan.Id, note);
+            InventoryService.AppendWriteOff(store, copy, asOf, loan.Id, "Write-off, returned lost");
+        }
+        else if (sentToRepair)
+        {
+            copy.Condition = CopyCondition.Poor;
+            RepairService.Begin(store, copy, asOf, "Returned damaged");
         }
         else
         {
             copy.Status = CopyStatus.Available;
         }
 
-        return new ReturnResult(loan, overdue, penalty, writtenOff);
+        return new ReturnResult(loan, overdue, penalty, writtenOff, sentToRepair);
     }
 
     public static void UpdatePolicy(LibraryStore store, CirculationPolicy policy)
@@ -129,6 +129,8 @@ public static class CirculationService
 
         if (copy.Status == CopyStatus.OnLoan || store.Loans.Any(loan => loan.CopyId == copy.Id && loan.IsOpen))
             throw new DomainException("This copy is already on loan.");
+        if (copy.Status == CopyStatus.InRepair)
+            throw new DomainException("This copy is in repair.");
         if (copy.Status == CopyStatus.WrittenOff)
             throw new DomainException("This copy has been written off.");
         if (copy.Status != CopyStatus.Available)

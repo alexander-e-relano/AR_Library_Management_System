@@ -4,7 +4,9 @@ public enum LedgerEntryType
 {
     Receipt,
     Adjustment,
-    WriteOff
+    WriteOff,
+    RepairOut,
+    RepairIn
 }
 
 /// <summary>

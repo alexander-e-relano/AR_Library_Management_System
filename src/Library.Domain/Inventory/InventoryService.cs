@@ -156,6 +156,24 @@ public static class InventoryService
         Append(store, titleId, LedgerEntryType.Adjustment, quantity, 0m, occurredOn, null, null, null, "", note);
     }
 
+    public static void WriteOffAvailable(LibraryStore store, Guid copyId, DateOnly asOf, string? reason)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new DomainException("A write-off needs a reason.");
+
+        var copy = store.Copies.SingleOrDefault(item => item.Id == copyId)
+            ?? throw new DomainException("Copy not found.");
+        if (copy.Status == CopyStatus.OnLoan || store.Loans.Any(loan => loan.CopyId == copy.Id && loan.IsOpen))
+            throw new DomainException("Return this copy before writing it off.");
+        if (copy.Status == CopyStatus.InRepair)
+            throw new DomainException("Write off a copy in repair from the repair queue.");
+        if (copy.Status != CopyStatus.Available)
+            throw new DomainException("Only a copy on the shelf can be written off this way.");
+
+        AppendWriteOff(store, copy, asOf, Guid.Empty, reason.Trim());
+    }
+
     internal static void AppendWriteOff(LibraryStore store, Copy copy, DateOnly occurredOn, Guid loanId, string note)
     {
         if (StockLedger.OnHand(store, copy.TitleId) < 1)
@@ -198,7 +216,7 @@ public static class InventoryService
         return $"AR{number:00000}";
     }
 
-    private static void Append(
+    internal static void Append(
         LibraryStore store,
         Guid titleId,
         LedgerEntryType type,

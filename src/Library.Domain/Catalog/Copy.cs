@@ -12,6 +12,7 @@ public enum CopyStatus
 {
     Available,
     OnLoan,
+    InRepair,
     WrittenOff
 }
 

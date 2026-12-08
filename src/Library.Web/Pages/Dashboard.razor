@@ -1,136 +1,56 @@
+@page "/staff"
 @page "/desk"
 @layout MainLayout
 @inject LibraryApp App
 
-<PageTitle>Dashboard · AR Library</PageTitle>
-
-@{
-    var overdue = LibraryQueries.Overdue(App.Store, App.Today);
-    var movements = LibraryQueries.Movements(App.Store).Take(6).ToList();
-    var balances = LibraryQueries.Members(App.Store, App.Today, null, null, null)
-        .Where(row => row.Balance > 0)
-        .OrderByDescending(row => row.Balance)
-        .ToList();
-    var available = App.Store.Copies.Count(copy => copy.Status == CopyStatus.Available);
-    var projected = overdue.Sum(row => row.ProjectedFine);
-}
+<PageTitle>Staff console · AR Library</PageTitle>
 
 <header class="page-head">
     <div>
-        <h1>Desk overview</h1>
-        <p class="lede">@TextFormat.Date(App.Today). On-hand counts are the stock ledger, summed. Nothing on this desk stores a mutable quantity.</p>
+        <h1>Console</h1>
+        <p class="lede">Touch the tile for the job. The shelves update from the same ledger.</p>
     </div>
 </header>
 
-<section class="stats">
-    <StatCard Label="Titles" Value="@LibraryQueries.TitleCount(App.Store).ToString()" Hint="Bibliographic records" />
-    <StatCard Label="On hand" Value="@LibraryQueries.CopiesOnHand(App.Store).ToString()" Hint="@($"{available} available to lend")" />
-    <StatCard Label="On loan" Value="@LibraryQueries.CopiesOnLoan(App.Store).ToString()" Hint="Open loans" />
-    <StatCard Label="Overdue" Value="@overdue.Count.ToString()" Hint="@($"{TextFormat.Money(projected)} projected")" Tone="@(overdue.Count > 0 ? "alert" : null)" />
+<section class="health" aria-label="System health">
+    <div><span>On hand</span><strong>@LibraryQueries.CopiesOnHand(App.Store)</strong></div>
+    <div><span>On loan</span><strong>@LibraryQueries.CopiesOnLoan(App.Store)</strong></div>
+    <div><span>Overdue</span><strong>@LibraryQueries.Overdue(App.Store, App.Today).Count</strong></div>
+    <div><span>In repair</span><strong>@StaffDesk.InRepair(App.Store)</strong></div>
+    <div><span>Fines due</span><strong>@TextFormat.Money(StaffDesk.OutstandingFines(App.Store))</strong></div>
 </section>
 
-<section class="split">
-    <article class="panel">
-        <div class="panel-head">
-            <h2>Overdue</h2>
-            <a href="desk/reports">Full report</a>
-        </div>
-        @if (overdue.Count == 0)
+<nav class="tile-grid" aria-label="Service actions">
+    <a class="tile" href="staff/issue"><span class="led green"></span><strong>Issue</strong><small>@LibraryQueries.CopiesOnLoan(App.Store) out</small></a>
+    <a class="tile" href="staff/return"><span class="led amber"></span><strong>Return</strong><small>@LibraryQueries.CopiesOnLoan(App.Store) open</small></a>
+    <a class="tile" href="staff/receive"><span class="led green"></span><strong>Receive stock</strong><small>@App.Store.PurchaseOrders.Count(order => order.Status == PurchaseOrderStatus.Open) open orders</small></a>
+    <a class="tile" href="staff/write-off"><span class="led red"></span><strong>Write-off</strong><small>Shelf copies</small></a>
+    <a class="tile" href="staff/repairs"><span class="led amber"></span><strong>Repair queue</strong><small>@StaffDesk.OpenRepairs(App.Store) open</small></a>
+    <a class="tile" href="staff/members"><span class="led green"></span><strong>Members</strong><small>@App.Store.Members.Count(member => member.CanBorrow(App.Today)) active</small></a>
+    <a class="tile" href="staff/reports"><span class="led green"></span><strong>Reports</strong><small>Ledger and fines</small></a>
+    <ResetDemo Css="tile" Label="Reset demo" />
+</nav>
+<p class="more-links"><a href="staff/catalog">Catalog</a> · <a href="staff/inventory">Inventory</a> · <a href="staff/circulation">Circulation desk</a></p>
+
+<section class="panel feed">
+    <h2>Activity</h2>
+    <ul>
+        @foreach (var item in StaffDesk.Feed(App.Store))
         {
-            <p class="empty">Nothing is overdue.</p>
+            <li>
+                <span class="led @Led(item.Kind)"></span>
+                <time>@TextFormat.Date(item.Day)</time>
+                <span>@item.Text</span>
+            </li>
         }
-        else
-        {
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Member</th>
-                            <th>Title</th>
-                            <th>Due</th>
-                            <th class="num">Days</th>
-                            <th class="num">Projected</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var row in overdue.Take(6))
-                        {
-                            <tr class="overdue">
-                                <td>@row.MemberName</td>
-                                <td>@row.Title</td>
-                                <td>@TextFormat.Date(row.DueOn)</td>
-                                <td class="num">@row.DaysLate</td>
-                                <td class="num">@TextFormat.Money(row.ProjectedFine)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-        <p class="note">Projected fines are not charges yet. They post when the copy is returned.</p>
-    </article>
-    <article class="panel">
-        <div class="panel-head">
-            <h2>Recent stock movement</h2>
-            <a href="desk/inventory">Ledger</a>
-        </div>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Title</th>
-                        <th>Type</th>
-                        <th class="num">Qty</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in movements)
-                    {
-                        <tr>
-                            <td>@TextFormat.Date(row.OccurredOn)</td>
-                            <td>@row.Title</td>
-                            <td>@TextFormat.LedgerType(row.Type)</td>
-                            <td class="num">@TextFormat.SignedQty(row.Quantity)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </article>
+    </ul>
 </section>
 
-<article class="panel">
-    <div class="panel-head">
-        <h2>Balances due</h2>
-        <a href="desk/members">Members</a>
-    </div>
-    @if (balances.Count == 0)
+@code {
+    private static string Led(string kind) => kind switch
     {
-        <p class="empty">No member has an open balance.</p>
-    }
-    else
-    {
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Member</th>
-                        <th>Tier</th>
-                        <th class="num">Balance</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in balances)
-                    {
-                        <tr>
-                            <td>@row.Name</td>
-                            <td>@row.Tier</td>
-                            <td class="num">@TextFormat.Money(row.Balance)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-</article>
+        "Repair" => "amber",
+        "Loan" => "green",
+        _ => "green"
+    };
+}

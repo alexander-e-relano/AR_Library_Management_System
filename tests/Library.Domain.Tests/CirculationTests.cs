@@ -146,12 +146,14 @@ public class CirculationTests
         var loss = CirculationService.Return(store, lost.Id, ReturnDisposition.Lost, Desk.Today);
 
         Assert.Equal(500m, damage.Penalty);
-        Assert.True(damage.WrittenOff);
+        Assert.True(damage.SentToRepair);
+        Assert.False(damage.WrittenOff);
         Assert.Equal(1500m, loss.Penalty);
-        Assert.Equal(CopyStatus.WrittenOff, first.Status);
+        Assert.Equal(CopyStatus.InRepair, first.Status);
         Assert.Equal(CopyCondition.Poor, first.Condition);
         Assert.Equal(CopyStatus.WrittenOff, second.Status);
-        Assert.Equal(2, store.Ledger.Count(entry => entry.Type == LedgerEntryType.WriteOff && entry.Quantity == -1));
+        Assert.Equal(1, store.Ledger.Count(entry => entry.Type == LedgerEntryType.WriteOff && entry.Quantity == -1));
+        Assert.Equal(1, store.Ledger.Count(entry => entry.Type == LedgerEntryType.RepairOut && entry.Quantity == -1));
         Assert.Equal(0, StockLedger.OnHand(store, title.Id));
         Assert.Contains(store.Charges, charge => charge.Kind == ChargeKind.Damage);
         Assert.Contains(store.Charges, charge => charge.Kind == ChargeKind.Loss);

@@ -1,0 +1,59 @@
+@page "/staff/write-off"
+@page "/desk/write-off"
+@layout MainLayout
+@inject LibraryApp App
+
+<PageTitle>Write-off · Staff console</PageTitle>
+<a class="back" href="staff">Console</a>
+<h1>Write-off</h1>
+@if (!string.IsNullOrEmpty(message))
+{
+    <p class="banner good" role="status">@message</p>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <p class="banner bad" role="alert">@error</p>
+}
+
+<section class="panel">
+    <label class="field">
+        <span>Reason</span>
+        <input @bind="reason" maxlength="120" placeholder="Missing at stocktake" />
+    </label>
+    <div class="choice-grid">
+        @foreach (var copy in ShelfCopies())
+        {
+            var title = App.Store.Titles.Single(item => item.Id == copy.TitleId);
+            <button type="button" class="choice" @onclick="() => WriteOff(copy.Id)">
+                @title.Name
+                <small>@copy.Barcode</small>
+            </button>
+        }
+    </div>
+</section>
+
+@code {
+    private string reason = "Missing at stocktake";
+    private string? message;
+    private string? error;
+
+    private IEnumerable<Copy> ShelfCopies() =>
+        App.Store.Copies.Where(copy => copy.Status == CopyStatus.Available).OrderBy(copy => copy.Barcode).Take(24);
+
+    private async Task WriteOff(Guid copyId)
+    {
+        error = null;
+        message = null;
+        try
+        {
+            var barcode = App.Store.Copies.Single(copy => copy.Id == copyId).Barcode;
+            InventoryService.WriteOffAvailable(App.Store, copyId, App.Today, reason);
+            await App.SaveAsync();
+            message = $"Wrote off {barcode}.";
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

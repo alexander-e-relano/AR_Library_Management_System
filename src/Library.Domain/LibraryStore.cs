@@ -17,6 +17,7 @@ public sealed class LibraryStore
     public List<Charge> Charges { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
     public List<Review> Reviews { get; set; } = [];
+    public List<RepairOrder> Repairs { get; set; } = [];
 
     public int NextLedgerSequence() =>
         Ledger.Count == 0 ? 1 : Ledger.Max(entry => entry.Sequence) + 1;

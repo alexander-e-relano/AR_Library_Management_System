@@ -1,0 +1,73 @@
+@page "/staff/repairs"
+@page "/desk/repairs"
+@layout MainLayout
+@inject LibraryApp App
+
+<PageTitle>Repair queue · Staff console</PageTitle>
+<a class="back" href="staff">Console</a>
+<h1>Repair queue</h1>
+@if (!string.IsNullOrEmpty(message))
+{
+    <p class="banner good" role="status">@message</p>
+}
+@if (!string.IsNullOrEmpty(error))
+{
+    <p class="banner bad" role="alert">@error</p>
+}
+
+@if (!App.Store.Repairs.Any(order => order.IsOpen))
+{
+    <p class="empty">Nothing is in the shop.</p>
+}
+
+<div class="repair-list">
+    @foreach (var order in App.Store.Repairs.Where(item => item.IsOpen).OrderBy(item => item.OpenedOn))
+    {
+        var copy = App.Store.Copies.Single(item => item.Id == order.CopyId);
+        var title = App.Store.Titles.Single(item => item.Id == order.TitleId);
+        <article class="panel repair-card">
+            <p class="kicker">@StaffDesk.Stage(order.Stage)</p>
+            <h2>@title.Name</h2>
+            <p><code>@copy.Barcode</code> · opened @TextFormat.Date(order.OpenedOn)</p>
+            <p class="muted">@order.Note</p>
+            <div class="actions">
+                @if (order.Stage is RepairStage.Queued or RepairStage.InRepair)
+                {
+                    <button type="button" class="btn big" @onclick="() => Advance(order.Id)">
+                        @(order.Stage == RepairStage.Queued ? "Start repair" : "Mark ready")
+                    </button>
+                }
+                @if (order.Stage == RepairStage.Ready)
+                {
+                    <button type="button" class="btn big" @onclick="() => ToShelf(order.Id)">Return to shelf</button>
+                }
+                <button type="button" class="btn ghost" @onclick="() => Scrap(order.Id)">Write off</button>
+            </div>
+        </article>
+    }
+</div>
+
+@code {
+    private string? message;
+    private string? error;
+
+    private async Task Advance(Guid id) => await Run(() => RepairService.Advance(App.Store, id, App.Today), "Repair moved forward.");
+    private async Task ToShelf(Guid id) => await Run(() => RepairService.ReturnToShelf(App.Store, id, App.Today), "Copy is back on the shelf.");
+    private async Task Scrap(Guid id) => await Run(() => RepairService.WriteOff(App.Store, id, App.Today, "Could not be repaired"), "Copy written off.");
+
+    private async Task Run(Action action, string success)
+    {
+        error = null;
+        message = null;
+        try
+        {
+            action();
+            await App.SaveAsync();
+            message = success;
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

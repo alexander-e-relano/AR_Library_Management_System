@@ -113,7 +113,7 @@ else
             <summary>Borrowing information</summary>
             <div class="borrow-copy">
                 <p>A loan runs @App.Store.Policy.LoanPeriodDays days. A member may have @App.Store.Policy.MaxOpenLoans books out at once, and cannot take a second copy of a title they already have.</p>
-                <p>Overdue fines are @TextFormat.Money(App.Store.Policy.DailyFineRate) per day and are posted when the copy comes back. Returning a book damaged adds @TextFormat.Money(App.Store.Policy.DamageFee) and writes that copy off. Returning it lost adds @TextFormat.Money(App.Store.Policy.LossFee) and writes it off. Payments are taken separately at the desk.</p>
+                <p>Overdue fines are @TextFormat.Money(App.Store.Policy.DailyFineRate) per day and are posted when the copy comes back. Returning a book damaged adds @TextFormat.Money(App.Store.Policy.DamageFee) and sends that copy to repair, out of lendable stock. If it cannot be saved, the desk writes it off. Returning it lost adds @TextFormat.Money(App.Store.Policy.LossFee) and writes it off immediately. Payments are taken separately at the desk.</p>
             </div>
         </details>
     </div>
@@ -283,6 +283,7 @@ else
         {
             AvailabilityState.InStock => "in",
             AvailabilityState.AllOnLoan => "out",
+            AvailabilityState.InRepair => "repair",
             _ => "none"
         };
         mostBorrowed = BrowseCatalog.IsMostBorrowed(App.Store, title.Id);
@@ -337,6 +338,7 @@ else
     private static string StatusText(CopyStatus status) => status switch
     {
         CopyStatus.OnLoan => "On loan",
+        CopyStatus.InRepair => "In repair",
         CopyStatus.WrittenOff => "Written off",
         _ => "Available"
     };
@@ -344,6 +346,7 @@ else
     private static string StatusTone(CopyStatus status) => status switch
     {
         CopyStatus.OnLoan => "onloan",
+        CopyStatus.InRepair => "repair",
         CopyStatus.WrittenOff => "writtenoff",
         _ => "available"
     };
