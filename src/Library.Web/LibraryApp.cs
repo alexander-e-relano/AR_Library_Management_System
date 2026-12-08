@@ -6,7 +6,7 @@ namespace Library.Web;
 
 public sealed class LibraryApp
 {
-    public const string StorageKey = "ar-library-demo-v2";
+    public const string StorageKey = "ar-library-demo-v3";
 
     private readonly IJSRuntime _js;
     private bool _initialized;

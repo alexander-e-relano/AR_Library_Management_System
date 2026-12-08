@@ -136,15 +136,22 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .avail.out { color: var(--accent); }
 .avail.none { color: var(--ink-soft); }
 .cover {
-    aspect-ratio: 2 / 3; background: #eee; border-radius: 4px; overflow: hidden;
+    position: relative; aspect-ratio: 2 / 3; background: #eee; border-radius: 4px; overflow: hidden;
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12); display: flex;
 }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cover-fallback {
-    padding: 14px 12px; color: white; display: flex; flex-direction: column; justify-content: space-between; height: 100%; width: 100%;
+.cover-pending {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none;
 }
-.cover-fallback strong { font-size: 1rem; line-height: 1.2; }
-.cover-fallback span { font-size: 0.82rem; opacity: 0.9; }
+.cover-fallback {
+    padding: 14px 12px; color: white; display: flex; flex-direction: column; justify-content: space-between;
+    height: 100%; width: 100%;
+}
+.cover-fallback strong {
+    font-size: 0.95rem; line-height: 1.2;
+    display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cover-fallback span { font-size: 0.8rem; opacity: 0.92; }
 .detail { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 36px; margin: 18px 0 28px; align-items: start; }
 .detail .cover { width: 100%; }
 .detail-author { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
