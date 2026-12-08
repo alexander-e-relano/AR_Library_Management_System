@@ -63,6 +63,9 @@ jobs:
           path: publish/wwwroot
           include-hidden-files: true
 
+      - name: Wait for the artifact to be listed
+        run: sleep 20
+
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
