@@ -130,7 +130,7 @@
                                 @TextFormat.Date(loan.DueOn)
                                 @if (loan.DaysLate > 0)
                                 {
-                                    <Badge Text="Overdue" Tone="overdue" />
+                                    <Badge Text="@($"{loan.DaysLate}d overdue")" Tone="overdue" />
                                 }
                             </td>
                             <td>

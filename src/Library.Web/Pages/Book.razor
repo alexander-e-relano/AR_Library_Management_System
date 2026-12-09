@@ -1,5 +1,6 @@
 @page "/book/{TitleId:guid}"
 @inject LibraryApp App
+@inject IJSRuntime Js
 
 @if (title is null)
 {
@@ -38,7 +39,7 @@ else
             <p class="format-line">@title.Format</p>
             <h1>@title.Name</h1>
             <p class="byline">by <a href="@($"search?q={Uri.EscapeDataString(title.Author)}")">@title.Author</a></p>
-            <a class="rating-summary" href="#reviews">
+            <button type="button" class="rating-summary" @onclick="ScrollToReviews">
                 <span class="star-row" aria-hidden="true">@Stars(Rounded(summary.Average))</span>
                 @if (summary.Count == 0)
                 {
@@ -48,7 +49,7 @@ else
                 {
                     <span>@summary.Average.ToString("0.0", CultureInfo.InvariantCulture) (@summary.Count)</span>
                 }
-            </a>
+            </button>
             <div class="buy-box">
                 <p class="avail @tone">@availability.Label</p>
                 <p class="terms">
@@ -295,6 +296,9 @@ else
     }
 
     private void ShowMore() => visible += 3;
+
+    private async Task ScrollToReviews() =>
+        await Js.InvokeVoidAsync("arLibrary.scrollToId", "reviews");
 
     private void OnSort(ChangeEventArgs args)
     {

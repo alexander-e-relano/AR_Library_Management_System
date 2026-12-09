@@ -43,7 +43,7 @@
                         <td><code>@row.Barcode</code></td>
                         <td>@TextFormat.Date(row.IssuedOn)</td>
                         <td>@TextFormat.Date(row.DueOn)</td>
-                        <td class="num">@row.DaysLate</td>
+                        <td class="num"><Badge Text="@($"{row.DaysLate}d")" Tone="overdue" /></td>
                         <td class="num">@TextFormat.Money(row.ProjectedFine)</td>
                     </tr>
                 }
@@ -132,7 +132,16 @@
                             <td>@TextFormat.Date(loan.IssuedOn)</td>
                             <td>@TextFormat.Date(loan.DueOn)</td>
                             <td>@(loan.Open ? "Open" : loan.Disposition?.ToString())</td>
-                            <td class="num">@(loan.DaysLate == 0 ? "—" : loan.DaysLate.ToString())</td>
+                            <td class="num">
+                                @if (loan.DaysLate > 0)
+                                {
+                                    <Badge Text="@($"{loan.DaysLate}d")" Tone="overdue" />
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
                             <td class="num">@(loan.Open ? TextFormat.Money(loan.ProjectedFine) : "—")</td>
                         </tr>
                     }

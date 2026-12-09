@@ -31,6 +31,12 @@ window.arLibrary = {
     sessionStorage.removeItem(key);
   },
   // "ok" is a real bitmap, "bad" is a 404, empty file, or tiny placeholder, "pending" is still loading.
+  scrollToId: function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  },
   coverStatus: function (img) {
     if (!img) return "pending";
     if (!img.complete) return "pending";

@@ -182,6 +182,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .byline { font-size: 1.05rem; margin: 8px 0; }
 .byline a { font-weight: 700; }
 .rating-summary { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 700; margin-bottom: 14px; }
+button.rating-summary { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; }
+#reviews { scroll-margin-top: 120px; }
 .star-row { color: var(--accent-text); letter-spacing: 1px; margin: 0; }
 .buy-box { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; max-width: 460px; }
 .buy-box .avail { font-size: 1.25rem; margin: 0 0 4px; }
@@ -358,8 +360,11 @@ input, select {
 .shell .topbar { background: rgba(16, 18, 24, 0.94); }
 .shell .btn.ghost { background: transparent; color: #e7e9ee; border-color: #3a4150; }
 .shell .panel, .shell .stat, .shell .modal { background: #1c212b; color: #e7e9ee; border-color: #2e3442; }
-.shell th { color: #9aa3b2; }
-.shell td { border-color: #2e3442; }
+.shell th { color: #d7dde8; background: #141820; border-bottom-color: #3a4150; }
+.shell td { color: #e7e9ee; border-color: #2e3442; }
+.shell tbody tr:nth-child(even) td { background: #232833; }
+.shell tbody tr.overdue td { background: #3a1822; color: #f7f1f3; border-bottom-color: #5a303c; }
+.shell .badge.overdue { background: #c8102e; color: #fff; }
 .shell input, .shell select, .shell textarea { background: #10131a; color: #e7e9ee; border-color: #3a4150; }
 .shell .content { max-width: 1200px; }
 .shell :focus-visible { outline: 2px solid #ff4d6a; outline-offset: 2px; }
