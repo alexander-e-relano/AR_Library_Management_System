@@ -7,6 +7,7 @@
 @if (admitted)
 {
 <div class="shell @(navOpen ? "nav-open" : null)">
+    <SkipLink />
     <div class="status-strip" role="status">
         <span class="led @(overdue == 0 ? "green" : "amber")"></span>
         <strong>@(overdue == 0 ? "All systems normal" : "Overdue on the floor")</strong>
@@ -77,7 +78,7 @@
             <a class="btn ghost" href="">Shelves</a>
             <button type="button" class="btn ghost" @onclick="Logout">Logout</button>
         </header>
-        <main class="content">
+        <main class="content" id="content" tabindex="-1">
             @if (App.Ready)
             {
                 @Body

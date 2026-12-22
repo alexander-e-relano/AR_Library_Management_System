@@ -1,0 +1,7 @@
+@inject IJSRuntime Js
+
+<button type="button" class="skip-link" @onclick="Go">Skip to content</button>
+
+@code {
+    private async Task Go() => await Js.InvokeVoidAsync("arLibrary.skipToContent");
+}

@@ -30,10 +30,7 @@
     {
         get
         {
-            var digits = CatalogService.IsbnDigits(Isbn);
-            return digits.Length >= 10
-                ? $"https://covers.openlibrary.org/b/isbn/{digits}-M.jpg?default=false"
-                : null;
+            return CoverCatalog.CoverUrl(Isbn);
         }
     }
 

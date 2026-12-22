@@ -31,6 +31,12 @@ window.arLibrary = {
     sessionStorage.removeItem(key);
   },
   // "ok" is a real bitmap, "bad" is a 404, empty file, or tiny placeholder, "pending" is still loading.
+  skipToContent: function () {
+    var el = document.getElementById("content");
+    if (!el) return;
+    el.focus();
+    el.scrollIntoView({ block: "start" });
+  },
   scrollToId: function (id) {
     var el = document.getElementById(id);
     if (!el) return;

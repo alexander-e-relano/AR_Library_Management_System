@@ -5,6 +5,7 @@
 @inject IJSRuntime Js
 
 <div class="store">
+    <SkipLink />
     <header class="store-header">
         <div class="store-top">
             <a class="store-brand" href="">
@@ -40,7 +41,7 @@
             </nav>
         }
     </header>
-    <main class="store-main">
+    <main class="store-main" id="content" tabindex="-1">
         @if (App.Ready)
         {
             @Body

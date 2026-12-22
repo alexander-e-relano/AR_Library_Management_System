@@ -8,6 +8,8 @@
 <PageTitle>Staff login · AR Library</PageTitle>
 
 <div class="shell login-screen">
+    <SkipLink />
+    <main id="content" tabindex="-1">
     <form class="panel login-card" @onsubmit="Submit" @onsubmit:preventDefault>
         <a class="back" href="">Back to shelves</a>
         <h1>Staff desk</h1>
@@ -29,6 +31,7 @@
         </div>
         <button class="btn big" type="submit" disabled="@(locked || busy)">@(locked ? $"Locked · {remaining}s" : busy ? "Checking…" : "Sign in")</button>
     </form>
+    </main>
 </div>
 
 @code {
