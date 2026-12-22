@@ -170,7 +170,8 @@ public static class LibraryQueries
                 title.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
                 title.Author.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
                 title.Isbn.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
-                title.Genre.Contains(needle, StringComparison.OrdinalIgnoreCase));
+                title.Genre.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+                IsbnMatch.Matches(title.Isbn, needle));
         }
 
         return query.OrderBy(title => title.Name, StringComparer.OrdinalIgnoreCase);

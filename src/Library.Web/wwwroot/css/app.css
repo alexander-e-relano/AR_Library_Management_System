@@ -76,7 +76,24 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
     padding: 0 14px; min-height: 46px; font: inherit;
 }
 .store-search .btn { border-radius: 0 var(--radius) var(--radius) 0; min-width: 96px; }
-.store-tools { display: flex; align-items: center; gap: 10px; flex: none; }
+.store-tools { display: flex; align-items: center; gap: 10px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.arch-link, .store-tools .staff-link { white-space: nowrap; }
+.arch-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 8px 0 22px; }
+.arch-kpis div { background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.arch-kpis span, .arch-kpis small { display: block; color: var(--ink-soft); font-weight: 700; }
+.arch-kpis strong { display: block; font-size: 2rem; margin: 4px 0; color: var(--ink); }
+.arch-block { margin: 8px 0 28px; }
+.arch-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.arch-rules article { background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.arch-rules h3 { font-size: 1.05rem; margin: 0 0 6px; }
+.arch-rules p, .arch-block .note { color: var(--ink); }
+.arch-table { border: 1px solid var(--line); border-radius: 12px; }
+@media (max-width: 800px) {
+    .arch-kpis, .arch-rules { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+    .arch-kpis, .arch-rules { grid-template-columns: 1fr; }
+}
 .theme-toggle {
     width: 46px; height: 46px; display: inline-flex; align-items: center; justify-content: center;
     border-radius: var(--radius); border: 1px solid var(--line); background: #fff; color: var(--ink);

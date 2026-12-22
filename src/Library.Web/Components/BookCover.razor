@@ -1,12 +1,9 @@
-@inject IJSRuntime Js
-
-<div class="cover @(_photo ? null : "is-fallback")" style="@(_photo ? null : $"background:{Color}")">
+<div class="cover @(_failed || Url is null ? "is-fallback" : null)" style="@(_failed || Url is null ? $"background:{Color}" : null)">
     @if (!_failed && Url is not null)
     {
-        <img @ref="_img" src="@Url" alt="@(_photo ? Alt : "")" class="@(_photo ? null : "cover-pending")"
-             loading="@(Eager ? "eager" : "lazy")" decoding="async" @onload="OnLoad" @onerror="Fail" />
+        <img src="@Url" alt="@Alt" loading="@(Eager ? "eager" : "lazy")" decoding="async" @onerror="Fail" />
     }
-    @if (!_photo)
+    @if (_failed || Url is null)
     {
         <div class="cover-fallback">
             <strong>@Title</strong>
@@ -22,17 +19,10 @@
     [Parameter] public string Alt { get; set; } = "";
     [Parameter] public bool Eager { get; set; }
 
-    private ElementReference _img;
-    private bool _photo;
     private bool _failed;
+    private string _isbn = "";
 
-    private string? Url
-    {
-        get
-        {
-            return CoverCatalog.CoverUrl(Isbn);
-        }
-    }
+    private string? Url => CoverCatalog.CoverUrl(Isbn);
 
     private string Color
     {
@@ -46,44 +36,14 @@
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnParametersSet()
     {
-        if (!firstRender || _photo || _failed || Url is null)
-            return;
-        var showedPhoto = _photo;
-        await SettleAsync();
-        if (_photo != showedPhoto || _failed)
-            StateHasChanged();
-    }
-
-    private async Task OnLoad() => await SettleAsync();
-
-    private void Fail()
-    {
-        _photo = false;
-        _failed = true;
-    }
-
-    private async Task SettleAsync()
-    {
-        if (_photo || _failed || Url is null)
-            return;
-
-        var status = "bad";
-        try
+        if (_isbn != Isbn)
         {
-            status = await Js.InvokeAsync<string>("arLibrary.coverStatus", _img);
+            _isbn = Isbn;
+            _failed = false;
         }
-        catch (JSException)
-        {
-            status = "bad";
-        }
-
-        if (status == "pending")
-            return;
-        if (status == "ok")
-            _photo = true;
-        else
-            _failed = true;
     }
+
+    private void Fail() => _failed = true;
 }

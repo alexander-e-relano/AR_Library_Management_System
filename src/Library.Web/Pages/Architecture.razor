@@ -1,0 +1,93 @@
+@page "/architecture"
+@page "/ledger"
+@inject LibraryApp App
+
+<PageTitle>Ledger &amp; Architecture · AR Library</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>Ledger &amp; Architecture</h1>
+        <p class="lede">A read-only view of the stock ledger in this browser. Issuing, returns, and repairs stay on the staff desk.</p>
+    </div>
+</header>
+
+<section class="arch-kpis" aria-label="Ledger totals">
+    <div><span>On hand</span><strong>@LedgerInsights.OnHand(App.Store)</strong><small>Sum of ledger quantities</small></div>
+    <div><span>Available</span><strong>@available</strong><small>On the shelf, not in repair</small></div>
+    <div><span>On loan</span><strong>@onLoan</strong><small>Open loans</small></div>
+    <div><span>Ledger rows</span><strong>@rows.Count</strong><small>Append-only entries</small></div>
+</section>
+
+<section class="arch-block">
+    <h2>Domain rules and invariants</h2>
+    <div class="arch-rules">
+        <article>
+            <h3>Append-only ledger</h3>
+            <p>On-hand stock is the sum of ledger quantities. Receipts and positive adjustments add copies. Write-offs and repair removals subtract them. A correction is a new row. Nothing stores a mutable stock counter.</p>
+        </article>
+        <article>
+            <h3>Issue and return</h3>
+            <p>A loan is written only after every rule passes: the member is active, fewer than @App.Store.Policy.MaxOpenLoans books are already out, the copy is available, and the member does not already have that title. A loan lasts @App.Store.Policy.LoanPeriodDays days. Return closes the loan and puts a sound copy back on the shelf.</p>
+        </article>
+        <article>
+            <h3>Overdue fines</h3>
+            <p>Days late are counted only after the due date. The fine is days late times @TextFormat.Money(App.Store.Policy.DailyFineRate). A return on or before the due date has no overdue fine. The amount is calculated, not typed in.</p>
+        </article>
+        <article>
+            <h3>Repair queue</h3>
+            <p>A copy on the shelf, or returned damaged, can enter repair. The stages are Queued, In repair, then Ready. From Ready it returns to the shelf or is written off. A copy on loan cannot be sent to repair, and a copy in repair cannot be issued. While it is in repair it is out of lendable stock.</p>
+        </article>
+        <article>
+            <h3>Blazor and tests</h3>
+            <p>The site is Blazor WebAssembly on GitHub Pages. Domain rules live in plain C#, separate from the pages, and xUnit covers those rules. This browser keeps the catalog in local storage. The public pages can read the ledger. They cannot change it.</p>
+        </article>
+    </div>
+</section>
+
+<section class="arch-block">
+    <h2>Stock ledger</h2>
+    <p class="note">Newest first. On-hand for the library is @LedgerInsights.OnHand(App.Store), which matches the sum of every quantity below.</p>
+    <div class="table-wrap arch-table">
+        <table>
+            <thead>
+                <tr>
+                    <th class="num">#</th>
+                    <th>Date</th>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th class="num">Qty</th>
+                    <th>Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr>
+                        <td class="num">@row.Sequence</td>
+                        <td>@TextFormat.Date(row.OccurredOn)</td>
+                        <td>@TitleName(row.TitleId)</td>
+                        <td>@TextFormat.LedgerType(row.Type)</td>
+                        <td class="num">@TextFormat.SignedQty(row.Quantity)</td>
+                        <td>@row.Note</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<StockLedgerEntry> rows = [];
+    private int available;
+    private int onLoan;
+
+    protected override void OnInitialized()
+    {
+        rows = LedgerInsights.NewestFirst(App.Store);
+        available = App.Store.Copies.Count(copy => copy.Status == CopyStatus.Available);
+        onLoan = App.Store.Copies.Count(copy => copy.Status == CopyStatus.OnLoan);
+    }
+
+    private string TitleName(Guid titleId) =>
+        App.Store.Titles.SingleOrDefault(title => title.Id == titleId)?.Name ?? "Title";
+}

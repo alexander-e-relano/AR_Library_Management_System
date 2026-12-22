@@ -31,6 +31,17 @@ window.arLibrary = {
     sessionStorage.removeItem(key);
   },
   // "ok" is a real bitmap, "bad" is a 404, empty file, or tiny placeholder, "pending" is still loading.
+  downloadText: function (filename, text, mime) {
+    var blob = new Blob([text], { type: mime || "text/plain" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
   skipToContent: function () {
     var el = document.getElementById("content");
     if (!el) return;

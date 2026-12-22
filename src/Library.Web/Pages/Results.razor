@@ -3,6 +3,7 @@
 @page "/collection/{Slug}"
 @inject LibraryApp App
 @inject NavigationManager Navigation
+@inject IJSRuntime Js
 
 <PageTitle>@HeadingText · AR Library</PageTitle>
 
@@ -11,6 +12,7 @@
         <h1>@HeadingText</h1>
         <p class="lede">@CatalogText.TitleCount(books.Count)</p>
     </div>
+    <button type="button" class="btn" @onclick="ExportCsv" disabled="@(books.Count == 0)">Export CSV</button>
 </header>
 
 <div class="result-filters">
@@ -165,5 +167,11 @@ else
         if (sort is "author" or "newest" or "available")
             parts.Add("sort=" + sort);
         return parts.Count == 0 ? path : path + "?" + string.Join("&", parts);
+    }
+
+    private async Task ExportCsv()
+    {
+        var csv = CatalogCsv.Build(books);
+        await Js.InvokeVoidAsync("arLibrary.downloadText", CatalogCsv.FileName, csv, "text/csv;charset=utf-8");
     }
 }

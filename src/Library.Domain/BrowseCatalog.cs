@@ -142,13 +142,12 @@ public static class BrowseCatalog
         if (!string.IsNullOrWhiteSpace(term))
         {
             var needle = term.Trim();
-            var digits = CatalogService.IsbnDigits(needle);
             query = query.Where(title =>
                 title.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
                 title.Author.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
                 title.Genre.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
                 title.Isbn.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
-                (digits.Length >= 4 && CatalogService.IsbnDigits(title.Isbn).Contains(digits, StringComparison.Ordinal)));
+                IsbnMatch.Matches(title.Isbn, needle));
         }
 
         return Arrange(query.Select(title => Summarize(store, title, asOf)), availability, sort);
